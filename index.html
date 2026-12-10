@@ -280,7 +280,7 @@ body.nochrome main.wrap{padding-bottom:calc(120px + env(safe-area-inset-bottom))
 'use strict';
 // The Google Sheet connection: the web-app URL of the Budget Apps Script. Empty until it's deployed;
 // until then everything is saved on this device and moves into the Sheet the first time it connects.
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyup9Um3D8osTPnaroUTlgZ7K_WBR4sLLMUm0UftAhHvjM6SCB1Dum8Woa0_E2jI44v/exec';
 
 // ---------- helpers ----------
 const $ = (s, r) => (r || document).querySelector(s);
@@ -359,7 +359,7 @@ const chipI = name => '<span class="ic" aria-hidden="true">' + esc(String(name |
 const closeBtn = '<button class="iconbtn" type="button" data-act="close" aria-label="Close">' + ico('x') + '</button>';
 
 // ---------- state ----------
-const LSK = { data: 'budget-data-v1', out: 'budget-outbox-v1', pass: 'budget-pass-v1', theme: 'budget-theme', draft: 'budget-draft-v1', hint: 'budget-install-hint' };
+const LSK = { synced: 'budget-synced-v1', backup: 'budget-backup-v1', data: 'budget-data-v1', out: 'budget-outbox-v1', pass: 'budget-pass-v1', theme: 'budget-theme', draft: 'budget-draft-v1', hint: 'budget-install-hint' };
 const empty = () => ({ settings: null, cats: {}, goals: {}, months: {} });
 let R = empty(), D = R, DEMO = null, OUT = [], seq = 0;
 const S = { mode: 'local', sync: '', lastSync: 0, pass: null, loaded: false, demo: false, lock: {}, page: 'home', bm: null, am: null, af: 'all', aq: '', draft: null, installEvt: null };
@@ -690,6 +690,7 @@ const sMoney = (k, v, label) => '<div class="money-in"><span>$</span>' + sIn(k, 
 function pSetup() {
   const d = S.draft, t = draftTotals(d);
   let h = '<div class="setup"><p class="eyebrow">Welcome</p><h1 class="pt">Set up your budget</h1><p class="lede">Start with your take-home pay, then give every dollar a job: bills first, then savings goals, then everyday spending. You can change any of it later.</p>';
+  if (S.mode === 'sheet') h += '<section class="card callout"><p><b>Already set up Budget on your phone?</b> Don’t set it up again here. Open Budget on your phone and enter your passcode there first. Your budget moves into your Google Sheet, then shows up here.</p></section>';
   h += '<p class="demo-link">Just looking? <button class="link" type="button" data-act="demo">Preview with sample data</button></p>';
   h += '<section class="card" id="sprev">' + setupPrev(d) + '</section>';
   h += '<section class="card"><div class="stitle"><span class="n">1</span>Take-home pay</div><div class="g2f" style="margin-top:14px"><label class="field"><span>You’re paid</span><select data-k="pf" id="s-pf">' + PAYF.map(([v, l]) => '<option value="' + v + '"' + (d.pf === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="field"><span>Each paycheck, after taxes</span><div class="money-in"><span>$</span>' + sIn('pa', d.pa, '0', ' id="s-pa" inputmode="decimal"') + '</div></label></div><p class="note" id="s-est" style="margin:0">' + payEst(d.pf, d.pa) + '</p></section>';
@@ -861,8 +862,9 @@ function pull() {
       const srv = fromServer(j.data);
       if (!srv.settings && R.settings && !S.demo) {
         try { await api('import', { data: toServer(R) }); OUT = []; saveOut(); toast('Your budget is now saved in your Google Sheet.'); }
-        catch (e) { if (!e || e.code !== 'has_data') throw e; R = srv; applyOutboxTo(R); }
-      } else { R = srv; applyOutboxTo(R); }
+        catch (e) { if (!e || e.code !== 'has_data') throw e; backupLocal(); R = srv; applyOutboxTo(R); }
+      } else { if (srv.settings && R.settings) backupLocal(); R = srv; applyOutboxTo(R); }
+      lsSet(LSK.synced, '1');
       if (!S.demo) D = R;
       saveLocal(); S.loaded = true; S.lastSync = Date.now(); setSync(OUT.length ? 'saving' : 'ok');
       render();
@@ -870,6 +872,7 @@ function pull() {
     } catch (e) { S.loaded = true; apiFail(e); render(); }
   });
 }
+function backupLocal() { if (!lsGet(LSK.synced) && R.settings) lsSet(LSK.backup, JSON.stringify(R)); }
 function applyOutboxTo(ds) { for (const c of OUT) applyChange(ds, c); }
 function apiFail(e) {
   const c = e && e.code;
