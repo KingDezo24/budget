@@ -17,12 +17,13 @@
 
 const TABS = {
   tx: { name: 'Transactions', head: ['Date', 'Type', 'Category', 'Goal', 'Note', 'Amount', 'ID', 'Category ID', 'Goal ID', 'Updated'], text: [7, 8, 9], money: [6], date: [1] },
-  cat: { name: 'Categories', head: ['Name', 'Kind', 'Monthly amount', 'Due day', 'Autopay', 'ID', 'Amount by month', 'From', 'Until', 'Order'], text: [6, 7, 8, 9], money: [3], date: [] },
+  cat: { name: 'Categories', head: ['Name', 'Kind', 'Amount', 'How often', 'Due day', 'Autopay', 'ID', 'Amount by month', 'From', 'Until', 'Order', 'Every (months)', 'Cycle month'], text: [7, 8, 9, 10, 13], money: [3], date: [] },
   goal: { name: 'Goals', head: ['Name', 'Target', 'Starting balance', 'Monthly plan', 'Target date', 'ID', 'Created', 'Order'], text: [6], money: [2, 3, 4], date: [5, 7] },
   set: { name: 'Settings', head: ['Setting', 'Value'], text: [1, 2], money: [], date: [] }
 };
 const TYPE_OUT = { x: 'Spending', i: 'Income', s: 'Savings' };
 const TYPE_IN = { Spending: 'x', Income: 'i', Savings: 's' };
+const EVERY_OUT = { 1: 'Monthly', 2: 'Every 2 months', 3: 'Every 3 months', 6: 'Twice a year', 12: 'Once a year' };
 const CLAIM_HOURS = 48;
 const MAX_FAILS = 10;
 
@@ -165,7 +166,7 @@ function str_(v) { return String(v == null ? '' : v); }
 function load_() {
   const tz = Session.getScriptTimeZone();
   const tx = rows_('tx').filter(r => r[6]).map(r => ({ id: str_(r[6]), d: day_(r[0], tz), t: TYPE_IN[r[1]] || 'x', n: str_(r[4]), a: num_(r[5]), c: r[7] ? str_(r[7]) : null, gi: r[8] ? str_(r[8]) : null }));
-  const cats = rows_('cat').filter(r => r[5]).map(r => ({ id: str_(r[5]), n: str_(r[0]), k: r[1] === 'Bill' ? 'bill' : 'flex', due: r[3] ? Number(r[3]) : null, auto: r[4] === true || r[4] === 'Yes', b: json_(r[6]), from: month_(r[7], tz), end: month_(r[8], tz), o: num_(r[9]) }));
+  const cats = rows_('cat').filter(r => r[6]).map(r => ({ id: str_(r[6]), n: str_(r[0]), k: r[1] === 'Bill' ? 'bill' : 'flex', due: r[4] ? Number(r[4]) : null, auto: r[5] === true || r[5] === 'Yes', b: json_(r[7]), from: month_(r[8], tz), end: month_(r[9], tz), o: num_(r[10]), every: Number(r[11]) || 1, cyc: month_(r[12], tz) }));
   const goals = rows_('goal').filter(r => r[5]).map(r => ({ id: str_(r[5]), n: str_(r[0]), target: num_(r[1]), start: num_(r[2]), plan: num_(r[3]), date: r[4] ? day_(r[4], tz) : '', created: r[6] ? day_(r[6], tz) : null, o: num_(r[7]) }));
   const set = {};
   rows_('set').forEach(r => { if (r[0]) set[str_(r[0])] = r[1]; });
@@ -187,14 +188,14 @@ function latestAmount_(b) {
 
 function names_() {
   const r = { cats: {}, goals: {} };
-  rows_('cat').forEach(row => { if (row[5]) r.cats[str_(row[5])] = str_(row[0]); });
+  rows_('cat').forEach(row => { if (row[6]) r.cats[str_(row[6])] = str_(row[0]); });
   rows_('goal').forEach(row => { if (row[5]) r.goals[str_(row[5])] = str_(row[0]); });
   return r;
 }
 
 function toRow_(k, v, names) {
   if (k === 'tx') return [str_(v.d), TYPE_OUT[v.t] || 'Spending', v.c ? txt_(names.cats[v.c] || '') : '', v.gi ? txt_(names.goals[v.gi] || '') : '', txt_(v.n), Number(v.a) || 0, str_(v.id), v.c ? str_(v.c) : '', v.gi ? str_(v.gi) : '', new Date()];
-  if (k === 'cat') return [txt_(v.n), v.k === 'bill' ? 'Bill' : 'Everyday', latestAmount_(v.b), v.due || '', v.k === 'bill' ? (v.auto ? 'Yes' : 'No') : '', str_(v.id), JSON.stringify(v.b || {}), v.from || '', v.end || '', Number(v.o) || 0];
+  if (k === 'cat') { const every = v.k === 'bill' ? (Number(v.every) || 1) : 1; return [txt_(v.n), v.k === 'bill' ? 'Bill' : 'Everyday', latestAmount_(v.b), EVERY_OUT[every] || 'Monthly', v.due || '', v.k === 'bill' ? (v.auto ? 'Yes' : 'No') : '', str_(v.id), JSON.stringify(v.b || {}), v.from || '', v.end || '', Number(v.o) || 0, every, v.cyc || '']; }
   return [txt_(v.n), Number(v.target) || 0, Number(v.start) || 0, Number(v.plan) || 0, v.date || '', str_(v.id), v.created || '', Number(v.o) || 0];
 }
 

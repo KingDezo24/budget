@@ -192,6 +192,14 @@ input::placeholder{color:var(--muted)}
 .srow input{padding:9px 10px}
 .srow .money-in>span{left:10px}
 .srow .money-in input{padding-left:21px}
+.sbill{padding:12px 0;border-top:1px solid var(--line)}
+.sbill:first-of-type{border-top:0;padding-top:6px}
+.sbill .srow{margin-bottom:8px}
+.srow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.mini{display:grid;gap:3px}
+.mini>span{font:600 10px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.srow2 input,.srow2 select{padding-top:9px;padding-bottom:9px;min-height:42px}
+[hidden]{display:none!important}
 .sgoal{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;background:var(--card2)}
 .sgoal>input{margin-bottom:12px}
 .sgoal .field{margin-bottom:10px}
@@ -360,6 +368,10 @@ let MEMO = {};
 let F = null;
 const PAYF = [['weekly', 'Weekly', 52 / 12], ['biweekly', 'Every 2 weeks', 26 / 12], ['semi', 'Twice a month', 2], ['monthly', 'Monthly', 1]];
 const payMult = f => (PAYF.find(x => x[0] === f) || PAYF[1])[2];
+const EVERY = [[1, 'Monthly'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6, 'Twice a year'], [12, 'Once a year']];
+const everyOf = c => { const e = +(c && c.every); return c && c.k === 'bill' && [2, 3, 6, 12].includes(e) ? e : 1; };
+const everyLabel = e => (EVERY.find(x => x[0] === e) || EVERY[0])[1];
+const everyOpts = sel => EVERY.map(([v, l]) => '<option value="' + v + '"' + (+sel === v ? ' selected' : '') + '>' + l + '</option>').join('');
 const payEst = (f, a) => { const v = parseAmt(a); return v > 0 ? 'About <b>' + money(v * payMult(f)) + '</b> a month.' : 'Enter one paycheck to see your monthly take-home.'; };
 
 // ---------- data access ----------
@@ -370,6 +382,10 @@ const nextO = arr => arr.reduce((m, x) => Math.max(m, x.o || 0), 0) + 1;
 const active = (c, m) => (!c.from || m >= c.from) && (!c.end || m < c.end);
 function hv(map, m) { if (!map || typeof map !== 'object') return 0; const ks = Object.keys(map).sort(); if (!ks.length) return 0; let v = map[ks[0]]; for (const k of ks) { if (k <= m) v = map[k]; else break; } return +v || 0; }
 const budgetOf = (c, m) => active(c, m) ? hv(c.b, m) : 0;
+const monthsBetween = (a, b) => { const p = a.split('-').map(Number), q = b.split('-').map(Number); return (q[0] - p[0]) * 12 + (q[1] - p[1]); };
+// Bills can repeat every 1, 2, 3, 6 or 12 months. cyc is one month the bill is due in; the rest follow from it.
+const isDueMonth = (c, m) => { const e = everyOf(c); if (e === 1) return true; if (!c.cyc) return false; const d = monthsBetween(c.cyc, m); return ((d % e) + e) % e === 0; };
+const monthlyEq = (c, m) => budgetOf(c, m) / everyOf(c);
 const incomeOf = m => hv(D.settings && D.settings.inc, m);
 const isBill = id => { const c = D.cats[id]; return !!(c && c.k === 'bill'); };
 const txOf = m => Object.values(D.months[m] || {}).filter(t => t && t.id && t.d);
@@ -401,11 +417,11 @@ function gstats() {
 const isDone = g => g.target > 0 && (gstats().saved[g.id] || 0) >= g.target - EPS;
 function plan(m) {
   const key = 'p' + m; if (MEMO[key]) return MEMO[key];
-  let bills = 0, flex = 0;
-  for (const c of cats()) { const b = budgetOf(c, m); if (c.k === 'bill') bills += b; else flex += b; }
+  let bills = 0, flex = 0, later = 0;
+  for (const c of cats()) { if (c.k === 'bill') { const q = monthlyEq(c, m); bills += q; if (everyOf(c) > 1) later += q; } else flex += budgetOf(c, m); }
   const save = sum(goals().filter(g => !isDone(g) && (!g.created || ymOf(g.created) <= m)).map(g => +g.plan || 0));
   const inc = incomeOf(m);
-  return (MEMO[key] = { inc, bills, flex, save, free: inc - bills - flex - save });
+  return (MEMO[key] = { inc, bills, flex, save, later, free: inc - bills - flex - save });
 }
 const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : pd(T).getDate() / daysIn(m); };
 function catStatus(spent, budget, m) {
@@ -420,12 +436,41 @@ function catStatus(spent, budget, m) {
   return { k: 'acc', t: 'On pace' };
 }
 const dueDate = (c, m) => c.due ? m + '-' + pad(Math.min(+c.due, daysIn(m))) : null;
+const catTx = id => MEMO['ct' + id] || (MEMO['ct' + id] = allTx().filter(t => t.t === 'x' && t.c === id));
+// What's been paid toward the bill due in month m: payments near the due date (early payments count),
+// plus, for monthly bills, anything paid in that month.
+function paidFor(c, m) {
+  const due = dueDate(c, m), e = everyOf(c);
+  if (!due) return agg(m).by[c.id] || 0;
+  const lo = addDays(due, e > 1 ? -45 : -20), hi = addDays(due, 25), m0 = m + '-01', m1 = m + '-' + pad(daysIn(m));
+  let s = 0;
+  for (const t of catTx(c.id)) if ((t.d >= lo && t.d <= hi) || (e === 1 && t.d >= m0 && t.d <= m1)) s += t.a;
+  return s;
+}
+function nextDue(c, from) {
+  if (everyOf(c) > 1 && !c.cyc) return null;
+  let m = ymOf(from);
+  for (let i = 0; i < 26; i++, m = addM(m, 1)) { if (!active(c, m) || !isDueMonth(c, m)) continue; const d = dueDate(c, m) || m + '-' + pad(daysIn(m)); if (d >= from) return d; }
+  return null;
+}
+function billTotals(m) {
+  let due = 0, paid = 0;
+  for (const c of cats()) {
+    if (c.k !== 'bill' || !active(c, m) || !isDueMonth(c, m)) continue;
+    const a = budgetOf(c, m), p = paidFor(c, m);
+    due += a > 0 ? a : p; if (p > EPS) paid += a > 0 ? a : p;
+  }
+  return { due, paid };
+}
 function billState(c, m) {
-  const cur = ymOf(T), paid = agg(m).by[c.id] || 0, due = dueDate(c, m);
+  const cur = ymOf(T);
+  if (!isDueMonth(c, m)) { const nd = nextDue(c, m === cur ? T : m + '-01'); return { off: true, due: nd, s: { k: '', t: nd ? 'next due ' + fmtD(nd) + (nd.slice(0, 4) !== m.slice(0, 4) ? ', ' + nd.slice(0, 4) : '') : 'add the next due date', i: 'cal' } }; }
+  const paid = paidFor(c, m), due = dueDate(c, m);
   if (paid > EPS) return { paid: true, due, s: { k: 'good', t: 'Paid' } };
   if (m > cur) return { due, s: { k: '', t: due ? 'Due ' + fmtD(due) : 'Upcoming', i: 'cal' } };
   if (m < cur) return { due, s: { k: 'warn', t: 'Not logged' } };
   if (!due) return { due, s: { k: '', t: 'Unpaid' } };
+  if (due < setupDate()) return { due, s: { k: '', t: 'Due ' + fmtD(due) + ' · paid?', i: 'cal' } };
   const dd = dayDiff(T, due);
   if (dd < 0) return { due, s: c.auto ? { k: 'acc', t: 'Autopay: confirm it went through' } : { k: 'bad', t: 'Overdue' } };
   if (dd === 0) return { due, s: { k: 'warn', t: 'Due today', i: 'clock' } };
@@ -488,10 +533,13 @@ function txRow(t, noDate) {
 }
 function billRow(c, m, b) {
   b = b || billState(c, m);
-  const amt = budgetOf(c, m), paid = agg(m).by[c.id] || 0;
-  const right = b.paid ? '<div class="amt">' + moneyC(paid) + '</div>' + pill(b.s) : '<div class="amt">' + money(amt) + '</div>' + (m <= ymOf(T) ? '<button class="btn xs" type="button" data-act="pay" data-id="' + esc(c.id) + '" data-m="' + m + '">Mark paid</button>' : '');
-  const d = b.paid ? (b.due ? 'Due ' + fmtD(b.due) : 'This month') + (Math.abs(paid - amt) > EPS && amt > 0 ? ' · usually ' + money(amt) : '') : '';
-  return '<div class="row" data-act="cat" data-id="' + esc(c.id) + '">' + chipI(c.n) + '<div class="main"><div class="t">' + esc(c.n) + '</div><div class="d">' + (b.paid ? esc(d) : pill(b.s)) + '</div></div><div class="end">' + right + '</div></div>';
+  const amt = budgetOf(c, m), e = everyOf(c), freq = e > 1 ? everyLabel(e) + ' · ' : '';
+  const open = '<div class="row" data-act="cat" data-id="' + esc(c.id) + '">' + chipI(c.n) + '<div class="main"><div class="t">' + esc(c.n) + '</div><div class="d">';
+  if (b.off) return open + esc(everyLabel(e) + ' · ' + b.s.t) + '</div></div><div class="end"><div class="amt">' + money(amt) + '</div><div class="d">' + money(amt / e) + '/mo set aside</div></div></div>';
+  const paid = paidFor(c, m), canPay = m <= ymOf(T) || (b.due && dayDiff(T, b.due) <= 10);
+  const right = b.paid ? '<div class="amt">' + moneyC(paid) + '</div>' + pill(b.s) : '<div class="amt">' + money(amt) + '</div>' + (canPay ? '<button class="btn xs" type="button" data-act="pay" data-id="' + esc(c.id) + '" data-m="' + m + '">Mark paid</button>' : '');
+  const d = b.paid ? freq + (b.due ? 'Due ' + fmtD(b.due) : 'This month') + (Math.abs(paid - amt) > EPS && amt > 0 ? ' · usually ' + money(amt) : '') : '';
+  return open + (b.paid ? esc(d) : (e > 1 ? esc(everyLabel(e)) + ' ' : '') + pill(b.s)) + '</div></div><div class="end">' + right + '</div></div>';
 }
 function goalMini(g) {
   const i = goalInfo(g);
@@ -519,10 +567,18 @@ function pHome() {
   h += '</section>';
   const setup = setupDate();
   if (!S.demo && ymOf(setup) === m && pd(setup).getDate() > 3 && dayDiff(setup, T) < 10) h += '<section class="card callout"><p>Started mid-month? Log what you already spent in ' + monName(m) + ' so these numbers are right.</p><div class="btnrow"><button class="btn sm" type="button" data-act="add">Log spending</button></div></section>';
-  const nb = cats().filter(c => c.k === 'bill' && active(c, m)).map(c => ({ c, b: billState(c, m) })).filter(x => !x.b.paid && x.b.due && dayDiff(T, x.b.due) <= 10).sort((x, y) => x.b.due < y.b.due ? -1 : 1);
-  if (nb.length) h += sect('Bills coming up', '<button class="link" type="button" data-act="nav" data-p="budget">All bills</button>') + '<div class="card"><div class="rows">' + nb.slice(0, 4).map(x => billRow(x.c, m, x.b)).join('') + '</div></div>';
+  const soon = [];
+  for (const mm of [m, addM(m, 1)]) for (const c of cats()) {
+    if (c.k !== 'bill' || !active(c, mm) || !isDueMonth(c, mm)) continue;
+    const due = dueDate(c, mm); if (!due) continue;
+    const dd = dayDiff(T, due); if (dd > 10 || (mm !== m && dd < 0) || due < setupDate() || paidFor(c, mm) > EPS) continue;
+    soon.push({ c, mm, due });
+  }
+  soon.sort((x, y) => x.due < y.due ? -1 : 1);
+  if (soon.length) h += sect('Bills coming up', '<button class="link" type="button" data-act="nav" data-p="budget">All bills</button>') + '<div class="card"><div class="rows">' + soon.slice(0, 4).map(x => billRow(x.c, x.mm)).join('') + '</div></div>';
   h += '</div><div>';
-  h += '<div class="tiles">' + tile('Income', money(a.inc), 'of ' + money(p.inc) + ' expected') + tile('Bills paid', money(a.bills), 'of ' + money(p.bills)) + tile('Saved', money(a.save), 'of ' + money(p.save) + ' planned') + tile('Savings rate', a.inc > EPS ? pct(a.save / a.inc) : '—', a.inc > EPS ? 'of income so far' : 'log income to see it') + '</div>';
+  const bt = billTotals(m);
+  h += '<div class="tiles">' + tile('Income', money(a.inc), 'of ' + money(p.inc) + ' expected') + tile('Bills paid', money(bt.paid), 'of ' + money(bt.due) + ' due') + tile('Saved', money(a.save), 'of ' + money(p.save) + ' planned') + tile('Savings rate', a.inc > EPS ? pct(a.save / a.inc) : '—', a.inc > EPS ? 'of income so far' : 'log income to see it') + '</div>';
   const gl = goals().filter(g => !isDone(g)).sort(byO).slice(0, 3);
   h += sect('Savings goals', '<button class="link" type="button" data-act="nav" data-p="goals">See all</button>');
   h += gl.length ? '<div class="card"><div class="rows">' + gl.map(goalMini).join('') + '</div></div>' : '<div class="card empty"><p>No savings goals yet.</p><button class="btn sm pri" type="button" data-act="goal-new">Add a goal</button></div>';
@@ -544,12 +600,17 @@ function pBudget() {
   }).join('') + (a.by._ ? '<div class="row static">' + chipI('?') + '<div class="main"><div class="t">Uncategorized</div><div class="d">From deleted categories</div></div><div class="end"><div class="amt">' + moneyC(a.by._) + '</div></div></div>' : '') + (rows.length || a.by._ ? '' : '<p class="empty">No everyday categories yet.</p>') + '</div>'
     + (rows.length && m === cur ? '<p class="note">The line on each bar marks today.</p>' : '')
     + '<button class="btn sm add" type="button" data-act="cat-new" data-k="flex">' + ico('plus') + 'Category</button></section>';
-  const bl = cats().filter(c => c.k === 'bill' && (active(c, m) || a.by[c.id])).sort((x, y) => (x.due || 99) - (y.due || 99) || byO(x, y));
-  h += sect('Bills', '<span class="k">' + money(a.bills) + ' of ' + money(p.bills) + ' paid</span>');
-  h += '<section class="card"><div class="rows">' + (bl.length ? bl.map(c => billRow(c, m)).join('') : '<p class="empty">No bills yet.</p>') + '</div><button class="btn sm add" type="button" data-act="cat-new" data-k="bill">' + ico('plus') + 'Bill</button></section>';
+  const bl = cats().filter(c => c.k === 'bill' && (active(c, m) || a.by[c.id]));
+  const now = bl.filter(c => isDueMonth(c, m)).sort((x, y) => (x.due || 99) - (y.due || 99) || byO(x, y));
+  const later = bl.filter(c => !isDueMonth(c, m)).map(c => ({ c, nd: nextDue(c, m === cur ? T : m + '-01') || '9999' })).sort((x, y) => x.nd < y.nd ? -1 : x.nd > y.nd ? 1 : byO(x.c, y.c));
+  const bt = billTotals(m);
+  h += sect('Bills', '<span class="k">' + money(bt.paid) + ' of ' + money(bt.due) + ' paid</span>');
+  h += '<section class="card"><div class="rows">' + (now.length ? now.map(c => billRow(c, m)).join('') : '<p class="' + (later.length ? 'note" style="margin:0' : 'empty') + '">' + (later.length ? 'No bills due in ' + monName(m) + '.' : 'No bills yet.') + '</p>') + '</div>'
+    + (later.length ? '<div class="sub3" style="margin-top:18px">Set aside for later</div><div class="rows">' + later.map(x => billRow(x.c, m)).join('') + '</div>' : '')
+    + '<button class="btn sm add" type="button" data-act="cat-new" data-k="bill">' + ico('plus') + 'Bill</button></section>';
   h += '</div><div>';
   h += sect('Monthly plan', '<button class="link" type="button" data-act="nav" data-p="settings">Edit pay</button>');
-  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + '</section>';
+  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + (p.later > EPS ? '<p class="note">Bills include ' + money(p.later) + ' a month set aside for bills you pay less often.</p>' : '') + '</section>';
   const min = ymOf(setupDate()), ms = [];
   for (let k = 5; k >= 0; k--) { const mm = addM(m, -k); if (mm >= min && mm <= cur) ms.push(mm); }
   if (ms.length >= 2) {
@@ -614,13 +675,13 @@ function pSettings() {
 // ---------- first run ----------
 function newDraft() {
   return { pf: 'biweekly', pa: '',
-    bills: ['Rent / mortgage', 'Utilities', 'Phone', 'Internet', 'Car payment', 'Car insurance', 'Subscriptions'].map(n => ({ n, a: '', d: '' })),
+    bills: ['Rent / mortgage', 'Utilities', 'Phone', 'Internet', 'Car payment', 'Car insurance', 'Subscriptions'].map(n => ({ n, a: '', d: '', f: n === 'Car insurance' ? '6' : '1', nd: '' })),
     goals: [{ n: 'Emergency fund', t: '', s: '', m: '', d: '' }],
     flex: ['Groceries', 'Dining out', 'Gas', 'Shopping', 'Fun', 'Pets', 'Health & fitness', 'Personal care'].map(n => ({ n, a: '' })) };
 }
 function draftTotals(d) {
   const inc = (parseAmt(d.pa) || 0) * payMult(d.pf), num = v => parseAmt(v) > 0 ? parseAmt(v) : 0;
-  const bills = sum(d.bills.map(r => num(r.a))), flex = sum(d.flex.map(r => num(r.a))), save = sum(d.goals.map(r => num(r.t) ? num(r.m) : 0));
+  const bills = sum(d.bills.map(r => num(r.a) / ([2, 3, 6, 12].includes(+r.f) ? +r.f : 1))), flex = sum(d.flex.map(r => num(r.a))), save = sum(d.goals.map(r => num(r.t) ? num(r.m) : 0));
   return { inc, bills, flex, save, free: inc - bills - flex - save };
 }
 const setupPrev = d => { const t = draftTotals(d); return '<div class="hrow"><span class="k">Monthly take-home</span><b class="capv">' + money(t.inc) + '<small>/mo</small></b></div>' + capBar(t) + capRows(t); };
@@ -632,8 +693,8 @@ function pSetup() {
   h += '<p class="demo-link">Just looking? <button class="link" type="button" data-act="demo">Preview with sample data</button></p>';
   h += '<section class="card" id="sprev">' + setupPrev(d) + '</section>';
   h += '<section class="card"><div class="stitle"><span class="n">1</span>Take-home pay</div><div class="g2f" style="margin-top:14px"><label class="field"><span>You’re paid</span><select data-k="pf" id="s-pf">' + PAYF.map(([v, l]) => '<option value="' + v + '"' + (d.pf === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="field"><span>Each paycheck, after taxes</span><div class="money-in"><span>$</span>' + sIn('pa', d.pa, '0', ' id="s-pa" inputmode="decimal"') + '</div></label></div><p class="note" id="s-est" style="margin:0">' + payEst(d.pf, d.pa) + '</p></section>';
-  h += '<section class="card"><div class="stitle"><span class="n">2</span>Bills</div><p class="note">Fixed costs you pay every month. Add the day each one is due so it shows up before it’s due. Leave a row blank to skip it.</p><div class="shead bill"><span>Bill</span><span>Per month</span><span>Due day</span></div>'
-    + d.bills.map((r, i) => '<div class="srow bill">' + sIn('bills.' + i + '.n', r.n, 'Bill name', ' maxlength="40" aria-label="Bill name"') + sMoney('bills.' + i + '.a', r.a, (r.n || 'Bill') + ' per month') + sIn('bills.' + i + '.d', r.d, 'Day', ' inputmode="numeric" maxlength="2" aria-label="' + esc(r.n || 'Bill') + ' due day"') + '</div>').join('')
+  h += '<section class="card"><div class="stitle"><span class="n">2</span>Bills</div><p class="note">Fixed costs. Enter what you pay each time and how often. For bills you pay less often, like insurance twice a year, Budget sets aside a share each month. Leave a row blank to skip it.</p><div style="margin-top:10px">'
+    + d.bills.map((r, i) => sBill(i, r)).join('') + '</div>'
     + '<button class="btn sm add" type="button" data-act="s-add" data-l="bills">' + ico('plus') + 'Add a bill</button></section>';
   h += '<section class="card"><div class="stitle"><span class="n">3</span>Savings goals</div><p class="note">What you’re saving for and how much you plan to put away each month.</p>'
     + d.goals.map((r, i) => '<div class="sgoal">' + sIn('goals.' + i + '.n', r.n, 'Goal name', ' maxlength="40" aria-label="Goal name"') + '<div class="g2f"><label class="field"><span>Goal amount</span>' + sMoney('goals.' + i + '.t', r.t, 'Goal amount') + '</label><label class="field"><span>Saved so far</span>' + sMoney('goals.' + i + '.s', r.s, 'Saved so far') + '</label><label class="field"><span>Monthly</span>' + sMoney('goals.' + i + '.m', r.m, 'Monthly contribution') + '</label><label class="field"><span>Target date</span>' + sIn('goals.' + i + '.d', r.d, '', ' type="date"') + '</label></div></div>').join('')
@@ -643,6 +704,13 @@ function pSetup() {
     + '<button class="btn sm add" type="button" data-act="s-add" data-l="flex">' + ico('plus') + 'Add a category</button></section></div>';
   h += '<div class="setupbar"><div><div class="k">Left to assign</div><b id="s-free" class="' + (t.free < -EPS ? 'tb' : '') + '">' + money(t.free) + '</b></div><button class="btn pri" type="button" data-act="s-start">Start my budget</button></div>';
   return h;
+}
+function sBill(i, r) {
+  const f = [2, 3, 6, 12].includes(+r.f) ? +r.f : 1, nm = esc(r.n || 'Bill');
+  return '<div class="sbill" id="sb-' + i + '"><div class="srow">' + sIn('bills.' + i + '.n', r.n, 'Bill name', ' maxlength="40" aria-label="Bill name"') + sMoney('bills.' + i + '.a', r.a, (r.n || 'Bill') + ' amount each time') + '</div>'
+    + '<div class="srow2"><label class="mini"><span>How often</span><select data-k="bills.' + i + '.f" aria-label="' + nm + ' how often">' + everyOpts(f) + '</select></label>'
+    + (f === 1 ? '<label class="mini"><span>Due day</span>' + sIn('bills.' + i + '.d', r.d, '1–31', ' inputmode="numeric" maxlength="2" aria-label="' + nm + ' due day"') + '</label>'
+      : '<label class="mini"><span>Next due</span>' + sIn('bills.' + i + '.nd', r.nd, '', ' type="date" aria-label="' + nm + ' next due date"') + '</label>') + '</div></div>';
 }
 function saveDraft() { lsSet(LSK.draft, JSON.stringify(S.draft)); }
 function setDraft(k, v) { const p = k.split('.'); let o = S.draft; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; if (o) o[p[p.length - 1]] = v; saveDraft(); }
@@ -657,7 +725,13 @@ function startSetup() {
   if (!(pa > 0)) { toast('Enter your take-home pay first.'); const el = $('#s-pa'); if (el) el.focus(); return; }
   const m = ymOf(T); let o = 0, go2 = 0;
   const changes = [];
-  for (const r of d.bills) { const a = parseAmt(r.a), n = String(r.n || '').trim(); if (!(a > 0) || !n) continue; const id = newId(), due = parseInt(r.d, 10); changes.push({ k: 'cat', id, v: { id, n: n.slice(0, 40), k: 'bill', b: { [m]: a }, from: m, end: null, due: due >= 1 && due <= 31 ? due : null, auto: false, o: ++o } }); }
+  for (const r of d.bills) {
+    const a = parseAmt(r.a), n = String(r.n || '').trim(); if (!(a > 0) || !n) continue;
+    const id = newId(), f = [2, 3, 6, 12].includes(+r.f) ? +r.f : 1;
+    let due = parseInt(r.d, 10), cyc = null;
+    if (f > 1) { if (isDate(r.nd)) { due = pd(r.nd).getDate(); cyc = ymOf(r.nd); } else due = null; }
+    changes.push({ k: 'cat', id, v: { id, n: n.slice(0, 40), k: 'bill', b: { [m]: a }, from: m, end: null, due: due >= 1 && due <= 31 ? due : null, auto: false, every: f, cyc, o: ++o } });
+  }
   for (const r of d.flex) { const a = parseAmt(r.a), n = String(r.n || '').trim(); if (!(a > 0) || !n) continue; const id = newId(); changes.push({ k: 'cat', id, v: { id, n: n.slice(0, 40), k: 'flex', b: { [m]: a }, from: m, end: null, due: null, auto: false, o: ++o } }); }
   for (const r of d.goals) { const t = parseAmt(r.t), n = String(r.n || '').trim(); if (!(t > 0) || !n) continue; const id = newId(); changes.push({ k: 'goal', id, v: { id, n: n.slice(0, 40), target: t, start: parseAmt(r.s) > 0 ? parseAmt(r.s) : 0, plan: parseAmt(r.m) > 0 ? parseAmt(r.m) : 0, date: isDate(r.d) ? r.d : '', created: T, o: ++go2 } }); }
   changes.push({ k: 'set', id: 'settings', v: { v: 1, setup: T, pay: { f: d.pf, a: pa }, inc: { [m]: r2(pa * payMult(d.pf)) } } });
@@ -673,7 +747,7 @@ function makeDemo() {
   const r = rng(8675309), cur = ymOf(T), m0 = addM(cur, -3), setup = m0 + '-01', Y = +T.slice(0, 4);
   const cats0 = {}; let o = 0;
   const C = (n, k, amt, x) => { const id = 'c' + (++o); cats0[id] = Object.assign({ id, n, k, b: { [m0]: amt }, from: m0, end: null, due: null, auto: false, o }, x || {}); return id; };
-  const bills = [C('Rent', 'bill', 1350, { due: 1, auto: true }), C('Car insurance', 'bill', 140, { due: 5 }), C('Internet', 'bill', 70, { due: 12, auto: true }), C('Subscriptions', 'bill', 45, { due: 15, auto: true }), C('Utilities', 'bill', 160, { due: 18 }), C('Phone', 'bill', 85, { due: 22, auto: true })];
+  const bills = [C('Rent', 'bill', 1350, { due: 1, auto: true }), C('Car insurance', 'bill', 720, { due: 5, every: 6, cyc: addM(cur, 1) }), C('Internet', 'bill', 70, { due: 12, auto: true }), C('Subscriptions', 'bill', 45, { due: 15, auto: true }), C('Utilities', 'bill', 160, { due: 18 }), C('Phone', 'bill', 85, { due: 22, auto: true })];
   const gro = C('Groceries', 'flex', 450), din = C('Dining out', 'flex', 250), gas = C('Gas', 'flex', 160), shop = C('Shopping', 'flex', 200), fun = C('Fun', 'flex', 150), pet = C('Pets', 'flex', 120), fit = C('Health & fitness', 'flex', 80);
   const goals0 = {
     e: { id: 'e', n: 'Emergency fund', target: 10000, start: 4000, plan: 400, date: (Y + 1) + '-12-31', created: setup, o: 1 },
@@ -688,7 +762,7 @@ function makeDemo() {
   for (; p >= setup; p = addDays(p, -14)) add(p, 1938.46, 'i', null, null, 'Paycheck');
   let laptop = 650;
   for (let m = m0; m <= cur; m = addM(m, 1)) {
-    for (const id of bills) { const c = cats0[id]; add(m + '-' + pad(c.due), c.n === 'Utilities' ? Math.round(between(128, 182)) : c.b[m0], 'x', id, null, c.n); }
+    for (const id of bills) { const c = cats0[id]; if (!isDueMonth(c, m)) continue; add(m + '-' + pad(c.due), c.n === 'Utilities' ? Math.round(between(128, 182)) : c.b[m0], 'x', id, null, c.n); }
     for (const day of ['01', '15']) {
       const d = m + '-' + day;
       add(d, 200, 's', null, 'e', 'Auto-transfer');
@@ -714,7 +788,7 @@ function makeDemo() {
 // ---------- data cleaning and conversion ----------
 function numMap(m) { const o = {}; for (const [k, x] of Object.entries(obj(m))) if (isYM(k) && x !== null && x !== '' && isFinite(+x)) o[k] = +x; return o; }
 function cleanSettings(v) { const s = obj(v); if (!isDate(s.setup)) return null; const pay = obj(s.pay); return { v: 1, setup: s.setup, pay: { f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, inc: numMap(s.inc) }; }
-const cleanCat = (v, k) => ({ id: k, n: String(v.n || 'Untitled').slice(0, 40), k: v.k === 'bill' ? 'bill' : 'flex', b: numMap(v.b), from: isYM(v.from) ? v.from : null, end: isYM(v.end) ? v.end : null, due: +v.due >= 1 && +v.due <= 31 ? Math.floor(+v.due) : null, auto: !!v.auto, o: +v.o || 0 });
+const cleanCat = (v, k) => ({ id: k, n: String(v.n || 'Untitled').slice(0, 40), k: v.k === 'bill' ? 'bill' : 'flex', b: numMap(v.b), from: isYM(v.from) ? v.from : null, end: isYM(v.end) ? v.end : null, due: +v.due >= 1 && +v.due <= 31 ? Math.floor(+v.due) : null, auto: !!v.auto, every: v.k === 'bill' && [2, 3, 6, 12].includes(+v.every) ? +v.every : 1, cyc: isYM(v.cyc) ? v.cyc : null, o: +v.o || 0 });
 const cleanGoal = (v, k) => ({ id: k, n: String(v.n || 'Goal').slice(0, 40), target: Math.max(0, +v.target || 0), start: +v.start || 0, plan: Math.max(0, +v.plan || 0), date: isDate(v.date) ? v.date : '', created: isDate(v.created) ? v.created : null, o: +v.o || 0 });
 const cleanTx = (v, k) => { const a = +v.a; if (!isDate(v.d) || !isFinite(a)) return null; return { id: k, d: v.d, a: r2(a), t: v.t === 'i' || v.t === 's' ? v.t : 'x', c: typeof v.c === 'string' && v.c ? v.c : null, gi: typeof v.gi === 'string' && v.gi ? v.gi : null, n: typeof v.n === 'string' ? v.n.slice(0, 120) : '' }; };
 function cleanMap(items, fn) { const o = {}; for (const [k, v] of Object.entries(obj(items))) { if (!v || typeof v !== 'object') continue; const c = fn(v, k); if (c) o[k] = c; } return o; }
@@ -903,7 +977,7 @@ function submitTx() {
 }
 function openCat(c, kind) {
   const m = S.page === 'budget' && S.bm ? S.bm : ymOf(T);
-  F = { kind: 'cat', id: c ? c.id : null, n: c ? c.n : '', k: c ? c.k : (kind === 'bill' ? 'bill' : 'flex'), amt: c ? fmtIn(budgetOf(c, m) || hv(c.b, m)) : '', due: c && c.due ? String(c.due) : '', auto: !!(c && c.auto), m };
+  F = { kind: 'cat', id: c ? c.id : null, n: c ? c.n : '', k: c ? c.k : (kind === 'bill' ? 'bill' : 'flex'), amt: c ? fmtIn(budgetOf(c, m) || hv(c.b, m)) : '', due: c && c.due ? String(c.due) : '', auto: !!(c && c.auto), every: c ? everyOf(c) : 1, nd: c && everyOf(c) > 1 ? (nextDue(c, T) || '') : '', m };
   showPanel(catForm());
 }
 function catForm() {
@@ -911,11 +985,24 @@ function catForm() {
   return '<div class="ph"><h3 id="cat-h">' + (old ? 'Edit ' : 'New ') + what + '</h3>' + closeBtn + '</div><form id="catf" novalidate>'
     + '<div class="seg" style="margin-bottom:16px">' + [['flex', 'Everyday'], ['bill', 'Bill']].map(([v, l]) => '<button type="button" data-act="f-k" data-v="' + v + '" class="' + (F.k === v ? 'on' : '') + '" aria-pressed="' + (F.k === v) + '">' + l + '</button>').join('') + '</div>'
     + '<label class="field"><span>Name</span><input id="c-n" maxlength="40" autocomplete="off" value="' + esc(F.n) + '" placeholder="' + (F.k === 'bill' ? 'Rent' : 'Groceries') + '"></label>'
-    + '<label class="field"><span>Monthly amount</span><div class="money-in"><span>$</span><input id="c-a" inputmode="decimal" autocomplete="off" value="' + esc(F.amt) + '" placeholder="0"></div></label>'
-    + '<div id="billf"' + (F.k === 'bill' ? '' : ' hidden') + '><label class="field"><span>Due day of the month</span><input id="c-due" inputmode="numeric" maxlength="2" autocomplete="off" value="' + esc(F.due) + '" placeholder="15"></label><label class="check"><input id="c-auto" type="checkbox"' + (F.auto ? ' checked' : '') + '>Paid automatically (autopay)</label></div>'
+    + '<label class="field" id="c-evf"' + (F.k === 'bill' ? '' : ' hidden') + '><span>How often</span><select id="c-ev">' + everyOpts(F.every) + '</select></label>'
+    + '<label class="field"><span id="c-al">' + amtLabel(F.k, F.every) + '</span><div class="money-in"><span>$</span><input id="c-a" inputmode="decimal" autocomplete="off" value="' + esc(F.amt) + '" placeholder="0"></div></label>'
+    + '<div id="billf"' + (F.k === 'bill' ? '' : ' hidden') + '><label class="field" id="c-dayf"' + (F.every > 1 ? ' hidden' : '') + '><span>Due day of the month</span><input id="c-due" inputmode="numeric" maxlength="2" autocomplete="off" value="' + esc(F.due) + '" placeholder="15"></label>'
+    + '<label class="field" id="c-ndf"' + (F.every > 1 ? '' : ' hidden') + '><span>Next due date</span><input id="c-nd" type="date" value="' + esc(F.nd) + '"></label>'
+    + '<p class="note" id="c-set" style="margin:-4px 0 12px"' + (F.every > 1 ? '' : ' hidden') + '>' + setAsideNote(F.amt, F.every) + '</p>'
+    + '<label class="check"><input id="c-auto" type="checkbox"' + (F.auto ? ' checked' : '') + '>Paid automatically (autopay)</label></div>'
     + '<p class="note" style="margin:0 0 10px">Amount changes apply from ' + fmtM(F.m) + ' on. Earlier months keep theirs.</p><p class="err" id="f-err" role="alert"></p>'
     + '<div class="factions"><button class="btn pri" type="submit">' + (old ? 'Save changes' : 'Add ' + what) + '</button>' + (old ? '<button class="btn danger" type="button" data-act="c-del">Delete</button>' : '') + '</div></form>'
     + (old ? '<div class="sub3" style="margin-top:22px">' + esc(fmtM(F.m)) + '</div>' + (used.length ? '<div class="rows">' + used.slice(0, 40).map(t => txRow(t)).join('') + '</div>' : '<p class="note" style="margin:0">Nothing logged here this month.</p>') : '');
+}
+const amtLabel = (k, e) => k === 'bill' && e > 1 ? 'Amount each time' : k === 'bill' ? 'Monthly amount' : 'Monthly budget';
+const setAsideNote = (amt, e) => { const a = parseAmt(amt); return a > 0 && e > 1 ? 'Budget sets aside ' + money(a / e) + ' a month for this, so it’s covered when it’s due.' : 'Budget sets aside a share of it each month, so it’s covered when it’s due.'; };
+function refreshCatForm() {
+  const e = F.k === 'bill' ? (+$('#c-ev').value || 1) : 1;
+  F.every = e;
+  $('#c-evf').hidden = F.k !== 'bill'; $('#billf').hidden = F.k !== 'bill';
+  $('#c-dayf').hidden = e > 1; $('#c-ndf').hidden = e === 1; $('#c-set').hidden = e === 1;
+  $('#c-al').textContent = amtLabel(F.k, e); $('#c-set').textContent = setAsideNote($('#c-a').value, e);
 }
 function submitCat() {
   const n = $('#c-n').value.trim(), amt = parseAmt($('#c-a').value || 0), err = $('#f-err');
@@ -925,7 +1012,12 @@ function submitCat() {
   const c = old ? JSON.parse(JSON.stringify(old)) : { id: newId(), from: m, end: null, o: nextO(cats()), b: {} };
   c.n = n.slice(0, 40); c.k = F.k;
   if (!old || !active(old, m) || Math.abs(budgetOf(old, m) - amt) > EPS) c.b = Object.assign({}, c.b, { [m]: amt });
-  if (c.k === 'bill') { const due = parseInt($('#c-due').value, 10); c.due = due >= 1 && due <= 31 ? due : null; c.auto = $('#c-auto').checked; } else { c.due = null; c.auto = false; }
+  if (c.k === 'bill') {
+    const e = +$('#c-ev').value || 1;
+    c.every = e; c.auto = $('#c-auto').checked;
+    if (e === 1) { const due = parseInt($('#c-due').value, 10); c.due = due >= 1 && due <= 31 ? due : null; c.cyc = null; }
+    else { const nd = $('#c-nd').value; if (!isDate(nd)) { err.textContent = 'Pick the next date it’s due.'; return; } c.due = pd(nd).getDate(); c.cyc = ymOf(nd); }
+  } else { c.due = null; c.auto = false; c.every = 1; c.cyc = null; }
   if (c.end && c.end <= m) c.end = null;
   if (!c.from || c.from > m) c.from = m;
   closePanel(); putCat(c); toast(old ? 'Saved.' : 'Added ' + c.n + '.');
@@ -1034,7 +1126,7 @@ function onClick(e) {
     case 'goal': { const g = D.goals[id]; if (g) openGoal(g); break; }
     case 'goal-new': openGoal(null); break;
     case 'goal-add': openTx({ t: 's', gi: id }); break;
-    case 'pay': { const c = D.cats[id], m = el.dataset.m; if (c) { const due = dueDate(c, m), d = m === ymOf(T) ? (due && due < T ? due : T) : (due || m + '-01'); openTx({ t: 'x', c: c.id, a: budgetOf(c, m) || '', n: c.n, d }); } break; }
+    case 'pay': { const c = D.cats[id], m = el.dataset.m; if (c) { const due = dueDate(c, m), d = m < ymOf(T) ? (due || m + '-01') : (due && due < T ? due : T); openTx({ t: 'x', c: c.id, a: budgetOf(c, m) || '', n: c.n, d }); } break; }
     case 'bm': case 'am': { const d = +el.dataset.d; S[a] = d === 0 ? null : addM(S[a] || ymOf(T), d); if (S[a] === ymOf(T)) S[a] = null; render(); break; }
     case 'af': { S.af = v; $$('[data-act=af]').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }); const box = $('#txl'); if (box) box.innerHTML = txList(S.am || ymOf(T)); break; }
     case 'demo': enterDemo(); break;
@@ -1052,7 +1144,7 @@ function onClick(e) {
     case 'f-c': F.c = v; markOn(el); break;
     case 'f-g': F.gi = v; markOn(el); break;
     case 'f-dir': F.dir = +v; markOn(el); break;
-    case 'f-k': { F.k = v; markOn(el); $('#billf').hidden = v !== 'bill'; const h3 = $('#cat-h'); if (h3) h3.textContent = (F.id ? 'Edit ' : 'New ') + (v === 'bill' ? 'bill' : 'category'); break; }
+    case 'f-k': { F.k = v; markOn(el); refreshCatForm(); const h3 = $('#cat-h'); if (h3) h3.textContent = (F.id ? 'Edit ' : 'New ') + (v === 'bill' ? 'bill' : 'category'); break; }
     case 'f-del': { const t = F && F.old; closePanel(); if (t) { dropTx(t); toast('Deleted.', { label: 'Undo', fn: () => putTx(t) }); } break; }
     case 'c-del': deleteCat(); break;
     case 'g-del': deleteGoal(); break;
@@ -1067,8 +1159,14 @@ function onClick(e) {
 }
 function onInput(e) {
   const el = e.target;
-  if (el.dataset && el.dataset.k && S.draft && !D.settings) { setDraft(el.dataset.k, el.value); refreshSetup(el.dataset.k); return; }
+  if (el.dataset && el.dataset.k && S.draft && !D.settings) {
+    const k = el.dataset.k; setDraft(k, el.value);
+    const mf = /^bills\.(\d+)\.f$/.exec(k);
+    if (mf) { const row = $('#sb-' + mf[1]); if (row) { row.outerHTML = sBill(+mf[1], S.draft.bills[+mf[1]]); const sel = $('[data-k="' + k + '"]'); if (sel) sel.focus(); } }
+    refreshSetup(k); return;
+  }
   if (el.id === 'q') { S.aq = el.value; const box = $('#txl'); if (box) box.innerHTML = txList(S.am || ymOf(T)); return; }
+  if (el.id === 'c-ev' || el.id === 'c-a') { if (F && F.kind === 'cat') refreshCatForm(); return; }
   if (el.id === 'erase-in') { $('#erase-go').disabled = el.value.trim().toUpperCase() !== 'ERASE'; return; }
   if (el.id === 'p-a' || el.id === 'p-f') { const est = $('#p-est'); if (est) est.innerHTML = payEst($('#p-f').value, $('#p-a').value); }
 }
