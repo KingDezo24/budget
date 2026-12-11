@@ -386,6 +386,15 @@ const monthsBetween = (a, b) => { const p = a.split('-').map(Number), q = b.spli
 // Bills can repeat every 1, 2, 3, 6 or 12 months. cyc is one month the bill is due in; the rest follow from it.
 const isDueMonth = (c, m) => { const e = everyOf(c); if (e === 1) return true; if (!c.cyc) return false; const d = monthsBetween(c.cyc, m); return ((d % e) + e) % e === 0; };
 const monthlyEq = (c, m) => budgetOf(c, m) / everyOf(c);
+function billCharge(c, m) {
+  const amt = budgetOf(c, m), e = everyOf(c);
+  if (e === 1 || !amt) return amt;
+  const share = amt / e;
+  if (!isDueMonth(c, m)) return share;
+  const sm = ymOf(setupDate()); let k = 0;
+  for (let i = 1; i < e; i++) { const mm = addM(m, -i); if (mm >= sm && active(c, mm)) k++; }
+  return amt - share * k;
+}
 const incomeOf = m => hv(D.settings && D.settings.inc, m);
 const isBill = id => { const c = D.cats[id]; return !!(c && c.k === 'bill'); };
 const txOf = m => Object.values(D.months[m] || {}).filter(t => t && t.id && t.d);
@@ -417,11 +426,16 @@ function gstats() {
 const isDone = g => g.target > 0 && (gstats().saved[g.id] || 0) >= g.target - EPS;
 function plan(m) {
   const key = 'p' + m; if (MEMO[key]) return MEMO[key];
-  let bills = 0, flex = 0, later = 0;
-  for (const c of cats()) { if (c.k === 'bill') { const q = monthlyEq(c, m); bills += q; if (everyOf(c) > 1) later += q; } else flex += budgetOf(c, m); }
+  let bills = 0, flex = 0, later = 0, charge = 0; const catchUp = [];
+  for (const c of cats()) {
+    if (c.k !== 'bill') { flex += budgetOf(c, m); continue; }
+    const q = monthlyEq(c, m), ch = billCharge(c, m); bills += q; charge += ch;
+    if (everyOf(c) > 1) later += q;
+    if (ch - q > 1) catchUp.push({ c, extra: ch - q, charge: ch, aside: budgetOf(c, m) - ch, due: dueDate(c, m) });
+  }
   const save = sum(goals().filter(g => !isDone(g) && (!g.created || ymOf(g.created) <= m)).map(g => +g.plan || 0));
   const inc = incomeOf(m);
-  return (MEMO[key] = { inc, bills, flex, save, later, free: inc - bills - flex - save });
+  return (MEMO[key] = { inc, bills, flex, save, later, charge, catchUp, free: inc - bills - flex - save });
 }
 const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : pd(T).getDate() / daysIn(m); };
 function catStatus(spent, budget, m) {
@@ -512,7 +526,7 @@ function capBar(p) {
   return '<div class="stackbar" role="img" aria-label="Bills ' + money(p.bills) + ', savings ' + money(p.save) + ', everyday spending ' + money(p.flex) + ', unassigned ' + money(free) + '">' + seg(p.bills, 's1') + seg(p.save, 's2') + seg(p.flex, 's3') + seg(free, 's0') + '</div>';
 }
 function capRows(p) {
-  const free = p.inc - p.bills - p.save - p.flex, pc = v => p.inc > EPS ? pct(v / p.inc) : '';
+  const free = p.inc - p.bills - p.save - p.flex, pc = v => p.inc > EPS ? pct(Math.abs(v) / p.inc) : '';
   const r = (c, l, v) => '<div class="lg"><i class="sw ' + c + '"></i><span>' + l + '</span><b>' + money(v) + '</b><em>' + pc(v) + '</em></div>';
   return '<div class="legend">' + r('s1', 'Bills', p.bills) + r('s2', 'Savings goals', p.save) + r('s3', 'Everyday spending', p.flex) + r('s0', free < -EPS ? 'Over-assigned' : 'Unassigned', free) + '</div>';
 }
@@ -557,13 +571,21 @@ function installCard() {
 // ---------- pages ----------
 function pHome() {
   const m = ymOf(T), p = plan(m), a = agg(m), dim = daysIn(m), day = pd(T).getDate(), f = day / dim;
-  const left = p.flex - a.flex, dl = dim - day + 1, under = p.flex * f - a.flex;
-  const st = p.flex <= EPS ? { k: '', t: 'No everyday budget', i: 'dot' } : left < -EPS ? { k: 'bad', t: money(-left) + ' over budget' } : under >= 0 ? { k: 'good', t: money(under) + ' under pace' } : { k: 'warn', t: money(-under) + ' over pace' };
+  const inc = Math.max(p.inc, a.inc), saving = Math.max(p.save, a.save), avail = inc - p.charge - saving;
+  const capped = inc > EPS && p.flex > EPS && avail < p.flex - 1, E = capped ? Math.max(0, avail) : p.flex;
+  const left = E - a.flex, dl = dim - day + 1, under = E * f - a.flex;
+  const st = p.flex <= EPS ? { k: '', t: 'No everyday budget', i: 'dot' } : left < -EPS ? { k: 'bad', t: money(-left) + ' over' } : under >= 0 ? { k: 'good', t: money(under) + ' under pace' } : { k: 'warn', t: money(-under) + ' over pace' };
   let h = installCard() + head(DOWL[pd(T).getDay()] + ', ' + fmtD(T), monName(m));
   h += '<div class="cols"><div>';
   h += '<section class="card"><div class="hrow"><span class="k">Left to spend</span>' + pill(st) + '</div>';
   if (p.flex <= EPS) h += '<div class="big">' + money(0) + '</div><p class="sub2">Set budgets for everyday spending to see what’s left each day.</p><button class="btn sm pri" type="button" data-act="nav" data-p="budget">Set budgets</button>';
-  else h += '<div class="big' + (left < -EPS ? ' neg' : '') + '">' + money(left) + '</div><p class="sub2">left of ' + money(p.flex) + ' for everyday spending' + (left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') + '</p>' + meter(a.flex, p.flex, f, 'Spent ' + money(a.flex) + ' of ' + money(p.flex) + '; the line marks today, ' + pct(f) + ' of the way through the month') + '<div class="mrow"><span>Spent ' + money(a.flex) + '</span><span>The line marks today</span></div>';
+  else {
+    h += '<div class="big' + (left < -EPS ? ' neg' : '') + '">' + money(left) + '</div><p class="sub2">left of ' + money(E) + ' for everyday spending' + (left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') + '</p>' + meter(a.flex, E, f, 'Spent ' + money(a.flex) + ' of ' + money(E) + '; the line marks today, ' + pct(f) + ' of the way through the month') + '<div class="mrow"><span>Spent ' + money(a.flex) + '</span><span>The line marks today</span></div>';
+    if (capped) {
+      const cu = p.catchUp.slice().sort((x, y) => y.extra - x.extra)[0];
+      h += '<p class="note">Your everyday budgets add up to ' + money(p.flex) + ', but your ' + money(inc) + ' take-home has to cover ' + money(p.charge) + ' in bills' + (cu ? ' (including ' + money(cu.charge) + ' for ' + esc(cu.c.n) + (cu.due ? ', due ' + fmtD(cu.due) : '') + ')' : '') + ' and ' + money(saving) + ' for savings first. That leaves ' + money(Math.max(0, avail)) + ' for everyday spending this month.</p>';
+    }
+  }
   h += '</section>';
   const setup = setupDate();
   if (!S.demo && ymOf(setup) === m && pd(setup).getDate() > 3 && dayDiff(setup, T) < 10) h += '<section class="card callout"><p>Started mid-month? Log what you already spent in ' + monName(m) + ' so these numbers are right.</p><div class="btnrow"><button class="btn sm" type="button" data-act="add">Log spending</button></div></section>';
@@ -610,7 +632,7 @@ function pBudget() {
     + '<button class="btn sm add" type="button" data-act="cat-new" data-k="bill">' + ico('plus') + 'Bill</button></section>';
   h += '</div><div>';
   h += sect('Monthly plan', '<button class="link" type="button" data-act="nav" data-p="settings">Edit pay</button>');
-  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + (p.later > EPS ? '<p class="note">Bills include ' + money(p.later) + ' a month set aside for bills you pay less often.</p>' : '') + '</section>';
+  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + (p.later > EPS ? '<p class="note">Bills include ' + money(p.later) + ' a month set aside for bills you pay less often.</p>' : '') + p.catchUp.map(x => '<p class="note tb">' + esc(x.c.n) + ' is due ' + (x.due ? fmtD(x.due) : 'this month') + (x.aside > 1 ? ' and only ' + money(x.aside) + ' has been set aside for it' : ' and nothing’s been set aside for it yet') + ', so ' + monName(m) + ' needs ' + money(x.charge) + ' for it instead of the usual ' + money(x.charge - x.extra) + '.</p>').join('') + '</section>';
   const min = ymOf(setupDate()), ms = [];
   for (let k = 5; k >= 0; k--) { const mm = addM(m, -k); if (mm >= min && mm <= cur) ms.push(mm); }
   if (ms.length >= 2) {
