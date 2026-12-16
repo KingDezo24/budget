@@ -426,16 +426,23 @@ function gstats() {
 const isDone = g => g.target > 0 && (gstats().saved[g.id] || 0) >= g.target - EPS;
 function plan(m) {
   const key = 'p' + m; if (MEMO[key]) return MEMO[key];
-  let bills = 0, flex = 0, later = 0, charge = 0; const catchUp = [];
+  let bills = 0, flex = 0, later = 0; const catchUp = [];
   for (const c of cats()) {
     if (c.k !== 'bill') { flex += budgetOf(c, m); continue; }
-    const q = monthlyEq(c, m), ch = billCharge(c, m); bills += q; charge += ch;
-    if (everyOf(c) > 1) later += q;
-    if (ch - q > 1) catchUp.push({ c, extra: ch - q, charge: ch, aside: budgetOf(c, m) - ch, due: dueDate(c, m) });
+    const q = monthlyEq(c, m), ch = billCharge(c, m); bills += ch;
+    if (everyOf(c) > 1 && !isDueMonth(c, m)) later += q;
+    if (ch - q > 1) catchUp.push({ c, extra: ch - q, charge: ch, amt: budgetOf(c, m), aside: budgetOf(c, m) - ch, due: dueDate(c, m) });
   }
   const save = sum(goals().filter(g => !isDone(g) && (!g.created || ymOf(g.created) <= m)).map(g => +g.plan || 0));
   const inc = incomeOf(m);
-  return (MEMO[key] = { inc, bills, flex, save, later, charge, catchUp, free: inc - bills - flex - save });
+  return (MEMO[key] = { inc, bills, flex, save, later, charge: bills, catchUp, free: inc - bills - flex - save });
+}
+function catchNote(p, m) {
+  const tag = x => esc(x.c.n) + ' (' + money(x.amt) + (x.due ? ', ' + fmtD(x.due) : '') + ')';
+  const none = p.catchUp.filter(x => x.aside <= 1).map(tag), part = p.catchUp.filter(x => x.aside > 1);
+  const and = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  return (none.length ? '<p class="note">' + and(none) + (none.length > 1 ? ' come' : ' comes') + ' out of ' + monName(m) + ' in full, since nothing was set aside for ' + (none.length > 1 ? 'them' : 'it') + ' ahead of time.</p>' : '')
+    + part.map(x => '<p class="note">' + tag(x) + ' needs ' + money(x.charge) + ' from ' + monName(m) + ', since only ' + money(x.aside) + ' was set aside for it.</p>').join('');
 }
 const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : pd(T).getDate() / daysIn(m); };
 function catStatus(spent, budget, m) {
@@ -496,15 +503,16 @@ function goalInfo(g) {
   const G = gstats(), saved = G.saved[g.id] || 0, target = +g.target || 0, rem = target - saved, cur = ymOf(T);
   const H = []; for (let m = ymOf(g.created || T); m < cur; m = addM(m, 1)) H.push(G.byM[g.id + '|' + m] || 0);
   const recent = H.slice(-3), plan0 = +g.plan || 0, hist = H.length >= 2;
+  const st = g.created && ymOf(g.created) > cur ? ymOf(g.created) + '-01' : null, from = st || T;
   const pace = hist ? sum(recent) / recent.length : plan0;
-  const info = { saved, target, rem, pace, hist, pct: target > 0 ? Math.min(1, Math.max(0, saved / target)) : 0, done: target > 0 && rem <= EPS };
+  const info = { starts: st ? ymOf(st) : null, saved, target, rem, pace, hist, pct: target > 0 ? Math.min(1, Math.max(0, saved / target)) : 0, done: target > 0 && rem <= EPS };
   if (info.done) { info.status = { k: 'good', t: 'Reached' }; info.hit = G.hit[g.id]; return (MEMO[key] = info); }
   if (g.date) {
-    const days = dayDiff(T, g.date), ml = days / 30.437;
+    const days = dayDiff(T, g.date), ml = dayDiff(from, g.date) / 30.437;
     info.need = rem / Math.max(ml, 1);
     info.status = days < 0 ? { k: 'bad', t: 'Past target date' } : pace >= info.need - 0.5 ? { k: 'good', t: 'On track' } : { k: 'warn', t: 'Behind' };
   } else info.status = { k: '', t: 'No target date', i: 'dot' };
-  if (pace > EPS) info.eta = addDays(T, Math.ceil(rem / pace * 30.437));
+  if (pace > EPS) info.eta = addDays(from, Math.ceil(rem / pace * 30.437));
   return (MEMO[key] = info);
 }
 
@@ -583,7 +591,7 @@ function pHome() {
     h += '<div class="big' + (left < -EPS ? ' neg' : '') + '">' + money(left) + '</div><p class="sub2">left of ' + money(E) + ' for everyday spending' + (left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') + '</p>' + meter(a.flex, E, f, 'Spent ' + money(a.flex) + ' of ' + money(E) + '; the line marks today, ' + pct(f) + ' of the way through the month') + '<div class="mrow"><span>Spent ' + money(a.flex) + '</span><span>The line marks today</span></div>';
     if (capped) {
       const cu = p.catchUp.slice().sort((x, y) => y.extra - x.extra)[0];
-      h += '<p class="note">Your everyday budgets add up to ' + money(p.flex) + ', but your ' + money(inc) + ' take-home has to cover ' + money(p.charge) + ' in bills' + (cu ? ' (including ' + money(cu.charge) + ' for ' + esc(cu.c.n) + (cu.due ? ', due ' + fmtD(cu.due) : '') + ')' : '') + ' and ' + money(saving) + ' for savings first. That leaves ' + money(Math.max(0, avail)) + ' for everyday spending this month.</p>';
+      h += '<p class="note">Your everyday budgets add up to ' + money(p.flex) + ', but your ' + money(inc) + ' take-home has to cover ' + money(p.charge) + ' in bills' + (cu ? ' (including ' + money(cu.charge) + ' for ' + esc(cu.c.n) + (cu.due ? ', due ' + fmtD(cu.due) : '') + ')' : '') + (saving > EPS ? ' and ' + money(saving) + ' for savings' : '') + ' first. That leaves ' + money(Math.max(0, avail)) + ' for everyday spending this month.</p>';
     }
   }
   h += '</section>';
@@ -632,7 +640,7 @@ function pBudget() {
     + '<button class="btn sm add" type="button" data-act="cat-new" data-k="bill">' + ico('plus') + 'Bill</button></section>';
   h += '</div><div>';
   h += sect('Monthly plan', '<button class="link" type="button" data-act="nav" data-p="settings">Edit pay</button>');
-  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + (p.later > EPS ? '<p class="note">Bills include ' + money(p.later) + ' a month set aside for bills you pay less often.</p>' : '') + p.catchUp.map(x => '<p class="note tb">' + esc(x.c.n) + ' is due ' + (x.due ? fmtD(x.due) : 'this month') + (x.aside > 1 ? ' and only ' + money(x.aside) + ' has been set aside for it' : ' and nothing’s been set aside for it yet') + ', so ' + monName(m) + ' needs ' + money(x.charge) + ' for it instead of the usual ' + money(x.charge - x.extra) + '.</p>').join('') + '</section>';
+  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p) + capRows(p) + capMsg(p) + (p.later > EPS ? '<p class="note">Bills include ' + money(p.later) + ' set aside this month for bills you pay less often.</p>' : '') + catchNote(p, m) + '</section>';
   const min = ymOf(setupDate()), ms = [];
   for (let k = 5; k >= 0; k--) { const mm = addM(m, -k); if (mm >= min && mm <= cur) ms.push(mm); }
   if (ms.length >= 2) {
@@ -645,12 +653,13 @@ function pBudget() {
 function pGoals() {
   const info = goals().sort(byO).map(g => ({ g, i: goalInfo(g) }));
   const act = info.filter(x => !x.i.done), won = info.filter(x => x.i.done);
-  const total = sum(info.map(x => x.i.saved)), planM = sum(act.map(x => +x.g.plan || 0)), thisM = agg(ymOf(T)).save;
+  const total = sum(info.map(x => x.i.saved)), planM = sum(act.map(x => +x.g.plan || 0)), thisM = agg(ymOf(T)).save, nowP = plan(ymOf(T)).save;
+  const nxt = act.map(x => x.i.starts).filter(Boolean).sort()[0];
   let h = head('Saving', 'Goals', 'How close you are to each goal, and what it takes to reach it by its date.');
-  h += '<div class="tiles t3">' + tile('Saved in goals', money(total), plural(info.length, 'goal')) + tile('Monthly plan', money(planM), 'across active goals') + tile('This month', money(thisM), 'of ' + money(planM) + ' planned') + '</div>';
+  h += '<div class="tiles t3">' + tile('Saved in goals', money(total), plural(info.length, 'goal')) + tile('Monthly plan', money(planM), 'across active goals') + tile('This month', money(thisM), nowP > EPS || !nxt ? 'of ' + money(nowP) + ' planned' : 'saving starts ' + fmtMs(nxt)) + '</div>';
   if (act.length) h += '<div class="glist">' + act.map(x => {
     const g = x.g, i = x.i;
-    const kv = [['Target date', g.date ? fmtDY(g.date) : 'None'], ['Needed', i.need != null ? money(i.need) + '/mo' : '—'], [i.hist ? 'Saving lately' : 'Monthly plan', money(i.pace) + '/mo'], ['Reach it by', i.eta ? fmtMs(ymOf(i.eta)) : '—']];
+    const kv = [['Target date', g.date ? fmtDY(g.date) : 'None'], ['Needed', i.need != null ? money(i.need) + '/mo' : '—'], [i.hist ? 'Saving lately' : 'Monthly plan', money(i.pace) + '/mo' + (i.starts ? ' from ' + MON[+i.starts.slice(5, 7) - 1] : '')], ['Reach it by', i.eta ? fmtMs(ymOf(i.eta)) : '—']];
     return '<article class="card"><div class="ghead"><div><div class="gt">' + esc(g.n) + '</div>' + pill(i.status) + '</div><div class="gpct">' + pct(i.pct) + '</div></div>'
       + meter(i.saved, i.target, null, money(i.saved) + ' of ' + money(i.target)) + '<div class="mrow"><span><b>' + money(i.saved) + '</b> of ' + money(i.target) + '</span><span>' + money(Math.max(0, i.rem)) + ' to go</span></div>'
       + '<div class="kv">' + kv.map(([k, v]) => '<div><div class="k">' + k + '</div><div class="kvv">' + v + '</div></div>').join('') + '</div>'
@@ -1056,25 +1065,27 @@ function deleteCat() {
   putCat(Object.assign({}, c, { end }));
   toast(c.n + ' is gone from ' + monName(end) + ' on. Past spending stays.', { label: 'Undo', fn: () => putCat(c) });
 }
-function openGoal(g) { F = { kind: 'goal', id: g ? g.id : null, n: g ? g.n : '', target: g ? fmtIn(g.target) : '', start: g ? fmtIn(g.start) : '', plan: g ? fmtIn(g.plan) : '', date: g ? g.date : '' }; showPanel(goalForm()); }
+function openGoal(g) { F = { kind: 'goal', id: g ? g.id : null, n: g ? g.n : '', target: g ? fmtIn(g.target) : '', start: g ? fmtIn(g.start) : '', plan: g ? fmtIn(g.plan) : '', date: g ? g.date : '', from: g && g.created ? ymOf(g.created) : ymOf(T) }; showPanel(goalForm()); }
 const mfield = (id, label, v) => '<label class="field"><span>' + label + '</span><div class="money-in"><span>$</span><input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(v) + '" placeholder="0"></div></label>';
 function goalForm() {
   const old = F.id ? D.goals[F.id] : null, nC = old ? allTx().filter(t => t.gi === old.id).length : 0;
   return '<div class="ph"><h3>' + (old ? 'Edit goal' : 'New goal') + '</h3>' + closeBtn + '</div><form id="goalf" novalidate>'
     + '<label class="field"><span>Name</span><input id="g-n" maxlength="40" autocomplete="off" value="' + esc(F.n) + '" placeholder="Emergency fund"></label>'
-    + '<div class="g2f">' + mfield('g-t', 'Goal amount', F.target) + mfield('g-s', old ? 'Starting balance' : 'Already saved', F.start) + mfield('g-p', 'Monthly plan', F.plan) + '<label class="field"><span>Target date</span><input id="g-d" type="date" value="' + esc(F.date) + '"></label></div>'
-    + '<p class="note" style="margin:0 0 10px">The target date is optional. With one, Budget shows what you need to save each month to make it.</p><p class="err" id="f-err" role="alert"></p>'
+    + '<div class="g2f">' + mfield('g-t', 'Goal amount', F.target) + mfield('g-s', old ? 'Starting balance' : 'Already saved', F.start) + mfield('g-p', 'Monthly plan', F.plan) + '<label class="field"><span>Start saving in</span><input id="g-f" type="month" value="' + esc(F.from) + '" placeholder="YYYY-MM"></label><label class="field" style="grid-column:1/-1"><span>Target date</span><input id="g-d" type="date" value="' + esc(F.date) + '"></label></div>'
+    + '<p class="note" style="margin:0 0 10px">The monthly plan comes out of your budget from the start month on. The target date is optional. With one, Budget shows what you need to save each month to make it.</p><p class="err" id="f-err" role="alert"></p>'
     + '<div class="factions"><button class="btn pri" type="submit">' + (old ? 'Save changes' : 'Add goal') + '</button>' + (old ? '<button class="btn danger" type="button" data-act="g-del">Delete</button>' : '') + '</div>'
     + (old && nC ? '<p class="note">Deleting keeps its ' + plural(nC, 'contribution') + ' in Activity.</p>' : '') + '</form>';
 }
 function submitGoal() {
-  const n = $('#g-n').value.trim(), t = parseAmt($('#g-t').value), s = parseAmt($('#g-s').value || 0), p = parseAmt($('#g-p').value || 0), d = $('#g-d').value, err = $('#f-err');
+  const n = $('#g-n').value.trim(), t = parseAmt($('#g-t').value), s = parseAmt($('#g-s').value || 0), p = parseAmt($('#g-p').value || 0), d = $('#g-d').value, f = ($('#g-f').value || '').trim(), err = $('#f-err');
   if (!n) { err.textContent = 'Give the goal a name.'; return; }
+  if (f && !/^\d{4}-(0[1-9]|1[0-2])$/.test(f)) { err.textContent = 'Pick the month to start saving, like ' + ymOf(T) + '.'; return; }
   if (!(t > 0)) { err.textContent = 'Enter how much you want to save.'; return; }
   if (!(s >= 0) || !(p >= 0)) { err.textContent = 'Amounts can’t be negative.'; return; }
   if (d && !isDate(d)) { err.textContent = 'Pick a valid date or leave it blank.'; return; }
   const old = F.id ? D.goals[F.id] : null;
-  const g = Object.assign({}, old || { id: newId(), created: T, o: nextO(goals()) }, { n: n.slice(0, 40), target: t, start: s, plan: p, date: d || '' });
+  const fm = f || ymOf(T), cr = old && ymOf(old.created || T) === fm ? old.created : fm === ymOf(T) ? T : fm + '-01';
+  const g = Object.assign({}, old || { id: newId(), o: nextO(goals()) }, { n: n.slice(0, 40), target: t, start: s, plan: p, date: d || '', created: cr });
   closePanel(); putGoal(g); toast(old ? 'Saved.' : 'Added ' + g.n + '.');
 }
 function deleteGoal() { const g = D.goals[F && F.id]; if (!g) return; closePanel(); dropGoal(g.id); toast('Deleted ' + g.n + '.', { label: 'Undo', fn: () => putGoal(g) }); }
