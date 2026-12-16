@@ -75,6 +75,10 @@ h2.sect{display:flex;align-items:baseline;justify-content:space-between;gap:12px
 .empty p{margin:4px 0 12px}
 .callout{border-color:var(--line2);background:linear-gradient(135deg,rgba(79,156,255,.11),rgba(34,211,238,.05)),var(--card)}
 .callout p{margin:6px 0 0}
+.svh{font-size:15px}
+.svl{margin:8px 0 12px}
+.svl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.svl b{font-variant-numeric:tabular-nums}
 .install{display:flex;gap:14px;align-items:center}
 .install .logo{flex:none}
 .install .t{font-weight:600}
@@ -129,7 +133,8 @@ input::placeholder{color:var(--muted)}
 .row:first-child{border-top:0;padding-top:2px}
 .row:last-child{padding-bottom:2px}
 .row.static{cursor:default}
-.row .main{flex:1 1 auto}
+.row .main{flex:1 1 auto;min-width:0}
+.row .main .pill{white-space:normal;text-align:left}
 .row .t{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .d{font-size:12.5px;color:var(--muted);margin-top:2px}
 .row .end{flex:none;display:grid;justify-items:end;gap:5px;text-align:right}
@@ -444,6 +449,22 @@ function catchNote(p, m) {
   return (none.length ? '<p class="note">' + and(none) + (none.length > 1 ? ' come' : ' comes') + ' out of ' + monName(m) + ' in full, since nothing was set aside for ' + (none.length > 1 ? 'them' : 'it') + ' ahead of time.</p>' : '')
     + part.map(x => '<p class="note">' + tag(x) + ' needs ' + money(x.charge) + ' from ' + monName(m) + ', since only ' + money(x.aside) + ' was set aside for it.</p>').join('');
 }
+const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+const savDay = () => { const v = +obj(D.settings && D.settings.pay).sd; return v >= 1 && v <= 28 ? v : 0; };
+function savDue(m) {
+  const sd = savDay(); if (!sd) return null;
+  const G = gstats();
+  const list = goals().filter(g => !isDone(g) && (!g.created || ymOf(g.created) <= m) && +g.plan > 0).sort(byO)
+    .map(g => ({ g, rem: r2(Math.min(+g.plan - (G.byM[g.id + '|' + m] || 0), goalInfo(g).rem)) })).filter(x => x.rem > 0.5);
+  return list.length ? { date: m + '-' + pad(sd), list, total: r2(sum(list.map(x => x.rem))) } : null;
+}
+function savCard(sv) {
+  const dd = dayDiff(sv.date, T);
+  return '<section class="card callout"><div class="hrow"><span class="k">Savings day</span>' + pill({ k: 'warn', t: dd === 0 ? 'Today' : 'Since ' + fmtD(sv.date), i: 'clock' }) + '</div>'
+    + '<p class="svh">Move <b>' + moneyC(sv.total) + '</b> into savings:</p><div class="svl">' + sv.list.map(x => '<div><span>' + esc(x.g.n) + '</span><b>' + moneyC(x.rem) + '</b></div>').join('') + '</div>'
+    + '<div class="btnrow"><button class="btn sm pri" type="button" data-act="sav-log">' + ico('check') + 'I moved it</button><button class="btn sm" type="button" data-act="nav" data-p="goals">Goals</button></div></section>';
+}
+const savRow = sv => '<div class="row" data-act="nav" data-p="goals"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">Savings day</div><div class="d">' + pill({ k: '', t: 'Due ' + fmtD(sv.date), i: 'cal' }) + '</div></div><div class="end"><div class="amt">' + moneyC(sv.total) + '</div></div></div>';
 const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : pd(T).getDate() / daysIn(m); };
 function catStatus(spent, budget, m) {
   const cur = ymOf(T);
@@ -493,7 +514,7 @@ function billState(c, m) {
   if (!due) return { due, s: { k: '', t: 'Unpaid' } };
   if (due < setupDate()) return { due, s: { k: '', t: 'Due ' + fmtD(due) + ' · paid?', i: 'cal' } };
   const dd = dayDiff(T, due);
-  if (dd < 0) return { due, s: c.auto ? { k: 'acc', t: 'Autopay: confirm it went through' } : { k: 'bad', t: 'Overdue' } };
+  if (dd < 0) return { due, s: c.auto ? { k: 'acc', t: 'Confirm autopay' } : { k: 'bad', t: 'Overdue' } };
   if (dd === 0) return { due, s: { k: 'warn', t: 'Due today', i: 'clock' } };
   return { due, s: { k: '', t: (c.auto ? 'Autopay ' : 'Due ') + fmtD(due), i: 'cal' } };
 }
@@ -595,6 +616,8 @@ function pHome() {
     }
   }
   h += '</section>';
+  const svNow = savDue(m);
+  if (svNow && svNow.date <= T) h += savCard(svNow);
   const setup = setupDate();
   if (!S.demo && ymOf(setup) === m && pd(setup).getDate() > 3 && dayDiff(setup, T) < 10) h += '<section class="card callout"><p>Started mid-month? Log what you already spent in ' + monName(m) + ' so these numbers are right.</p><div class="btnrow"><button class="btn sm" type="button" data-act="add">Log spending</button></div></section>';
   const soon = [];
@@ -605,7 +628,9 @@ function pHome() {
     soon.push({ c, mm, due });
   }
   soon.sort((x, y) => x.due < y.due ? -1 : 1);
-  if (soon.length) h += sect('Bills coming up', '<button class="link" type="button" data-act="nav" data-p="budget">All bills</button>') + '<div class="card"><div class="rows">' + soon.slice(0, 4).map(x => billRow(x.c, x.mm)).join('') + '</div></div>';
+  const svs = [m, addM(m, 1)].map(savDue).filter(x => x && x.date > T && dayDiff(T, x.date) <= 10);
+  const up = soon.slice(0, 4).map(x => ({ due: x.due, html: billRow(x.c, x.mm) })).concat(svs.map(x => ({ due: x.date, html: savRow(x) }))).sort((x, y) => x.due < y.due ? -1 : 1);
+  if (up.length) h += sect(svs.length ? 'Coming up' : 'Bills coming up', '<button class="link" type="button" data-act="nav" data-p="budget">All bills</button>') + '<div class="card"><div class="rows">' + up.map(x => x.html).join('') + '</div></div>';
   h += '</div><div>';
   const bt = billTotals(m);
   h += '<div class="tiles">' + tile('Income', money(a.inc), 'of ' + money(p.inc) + ' expected') + tile('Bills paid', money(bt.paid), 'of ' + money(bt.due) + ' due') + tile('Saved', money(a.save), 'of ' + money(p.save) + ' planned') + tile('Savings rate', a.inc > EPS ? pct(a.save / a.inc) : '—', a.inc > EPS ? 'of income so far' : 'log income to see it') + '</div>';
@@ -696,6 +721,8 @@ function pSettings() {
   const st = D.settings, pay = obj(st.pay), th = lsGet(LSK.theme) || 'dark';
   let h = head('Preferences', 'Settings') + '<div class="cols"><div>';
   h += '<section class="card"><div class="k">Take-home pay</div><p class="note" style="margin:6px 0 14px">After taxes and deductions. It sets the top of your monthly plan.</p><div class="g2f"><label class="field"><span>You’re paid</span><select id="p-f">' + PAYF.map(([v, l]) => '<option value="' + v + '"' + (pay.f === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="field"><span>Each paycheck</span><div class="money-in"><span>$</span><input id="p-a" inputmode="decimal" autocomplete="off" value="' + esc(pay.a != null ? fmtIn(pay.a) : '') + '"></div></label></div><p class="note" id="p-est" style="margin:0 0 12px">' + payEst(pay.f, pay.a) + '</p><button class="btn sm pri" type="button" data-act="pay-save">Save pay</button></section>';
+  const sd = savDay();
+  h += '<section class="card"><div class="k">Savings day</div><p class="note" style="margin:6px 0 14px">The day each month you move money into your goals. Home reminds you from that day until it’s logged.</p><label class="field" style="margin:0"><span>Move savings on</span><select id="p-sd"><option value="0">No reminder</option>' + Array.from({ length: 28 }, (_, i) => i + 1).map(d => '<option value="' + d + '"' + (sd === d ? ' selected' : '') + '>The ' + ord(d) + '</option>').join('') + '</select></label></section>';
   h += '<section class="card"><div class="k" style="margin-bottom:10px">Theme</div><div class="seg">' + [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match phone']].map(([v, l]) => '<button type="button" data-act="theme" data-v="' + v + '" class="' + (th === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></section>';
   h += '</div><div>' + syncCard();
   if (!S.demo) h += '<section class="card"><div class="k">Your data</div><p class="note" style="margin:6px 0 14px">Copy every transaction to paste into a spreadsheet.</p><button class="btn sm" type="button" data-act="csv">Copy transactions as CSV</button></section>'
@@ -819,7 +846,7 @@ function makeDemo() {
 
 // ---------- data cleaning and conversion ----------
 function numMap(m) { const o = {}; for (const [k, x] of Object.entries(obj(m))) if (isYM(k) && x !== null && x !== '' && isFinite(+x)) o[k] = +x; return o; }
-function cleanSettings(v) { const s = obj(v); if (!isDate(s.setup)) return null; const pay = obj(s.pay); return { v: 1, setup: s.setup, pay: { f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, inc: numMap(s.inc) }; }
+function cleanSettings(v) { const s = obj(v); if (!isDate(s.setup)) return null; const pay = obj(s.pay); return { v: 1, setup: s.setup, pay: Object.assign({ f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, Number.isInteger(+pay.sd) && +pay.sd >= 1 && +pay.sd <= 28 ? { sd: +pay.sd } : {}), inc: numMap(s.inc) }; }
 const cleanCat = (v, k) => ({ id: k, n: String(v.n || 'Untitled').slice(0, 40), k: v.k === 'bill' ? 'bill' : 'flex', b: numMap(v.b), from: isYM(v.from) ? v.from : null, end: isYM(v.end) ? v.end : null, due: +v.due >= 1 && +v.due <= 31 ? Math.floor(+v.due) : null, auto: !!v.auto, every: v.k === 'bill' && [2, 3, 6, 12].includes(+v.every) ? +v.every : 1, cyc: isYM(v.cyc) ? v.cyc : null, o: +v.o || 0 });
 const cleanGoal = (v, k) => ({ id: k, n: String(v.n || 'Goal').slice(0, 40), target: Math.max(0, +v.target || 0), start: +v.start || 0, plan: Math.max(0, +v.plan || 0), date: isDate(v.date) ? v.date : '', created: isDate(v.created) ? v.created : null, o: +v.o || 0 });
 const cleanTx = (v, k) => { const a = +v.a; if (!isDate(v.d) || !isFinite(a)) return null; return { id: k, d: v.d, a: r2(a), t: v.t === 'i' || v.t === 's' ? v.t : 'x', c: typeof v.c === 'string' && v.c ? v.c : null, gi: typeof v.gi === 'string' && v.gi ? v.gi : null, n: typeof v.n === 'string' ? v.n.slice(0, 120) : '' }; };
@@ -1186,6 +1213,7 @@ function onClick(e) {
     case 'g-del': deleteGoal(); break;
     case 'pay-save': { const f = $('#p-f').value, amt = parseAmt($('#p-a').value), m = ymOf(T); if (!(amt > 0)) { toast('Enter the amount of one paycheck.'); break; } putSettings({ pay: { f, a: amt }, inc: { [m]: r2(amt * payMult(f)) } }); toast('Pay updated from ' + monName(m) + ' on.'); break; }
     case 'theme': lsSet(LSK.theme, v); applyTheme(v); render(); break;
+    case 'sav-log': { const sv = savDue(ymOf(T)); if (!sv) break; const txs = sv.list.map(x => ({ id: newId(), d: T, a: x.rem, t: 's', c: null, gi: x.g.id, n: 'Savings day' })); txs.forEach(putTx); toast(moneyC(sv.total) + ' saved to ' + plural(txs.length, 'goal') + '.', { label: 'Undo', fn: () => txs.forEach(dropTx) }); break; }
     case 's-add': {
       const l = el.dataset.l; S.draft[l].push(l === 'goals' ? { n: '', t: '', s: '', m: '', d: '' } : l === 'bills' ? { n: '', a: '', d: '' } : { n: '', a: '' }); saveDraft();
       $('#main').innerHTML = pSetup(); const inp = $('[data-k="' + l + '.' + (S.draft[l].length - 1) + '.n"]'); if (inp) inp.focus(); break;
@@ -1233,6 +1261,7 @@ function boot() {
   const h = (location.hash || '').slice(1); S.page = PAGES[h] ? h : 'home';
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
+  document.addEventListener('change', e => { const t = e.target; if (!t || t.id !== 'p-sd') return; const v = +t.value; putSettings({ pay: { sd: v >= 1 && v <= 28 ? v : null } }); toast(v >= 1 ? 'Savings day is now the ' + ord(v) + '.' : 'Savings reminder is off.'); });
   document.addEventListener('submit', onSubmit);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('show')) closePanel(); });
   $('#scrim').addEventListener('click', closePanel);
