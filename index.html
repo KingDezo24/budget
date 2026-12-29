@@ -77,7 +77,8 @@ h2.sect{display:flex;align-items:baseline;justify-content:space-between;gap:12px
 .callout p{margin:6px 0 0}
 .svh{font-size:15px}
 .svl{margin:8px 0 12px}
-.svl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.svl div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.svl span{flex:1;min-width:0}
 .svl b{font-variant-numeric:tabular-nums}
 .install{display:flex;gap:14px;align-items:center}
 .install .logo{flex:none}
@@ -402,19 +403,23 @@ function billCharge(c, m) {
 }
 const incomeOf = m => hv(D.settings && D.settings.inc, m);
 const isBill = id => { const c = D.cats[id]; return !!(c && c.k === 'bill'); };
+const funds = () => Object.entries(obj(obj(D.settings && D.settings.pay).fd)).map(([id, f]) => Object.assign({ id }, f)).sort((a, b) => (a.o || 0) - (b.o || 0));
+const fundById = id => (id && funds().find(f => f.id === id)) || null;
+const fundOf = cid => funds().find(f => f.b.includes(cid)) || null;
+const savName = gi => (D.goals[gi] || fundById(gi) || { n: 'savings' }).n;
 const txOf = m => Object.values(D.months[m] || {}).filter(t => t && t.id && t.d);
 const allTx = () => MEMO.all || (MEMO.all = Object.keys(D.months).flatMap(txOf));
 const txSort = (a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (a.id < b.id ? 1 : -1);
 const setupDate = () => (D.settings && D.settings.setup) || T;
 function agg(m) {
   const key = 'a' + m; if (MEMO[key]) return MEMO[key];
-  const by = {}; let flex = 0, bills = 0, inc = 0, save = 0;
+  const by = {}, fids = new Set(funds().map(f => f.id)); let flex = 0, bills = 0, inc = 0, save = 0, fund = 0;
   for (const t of txOf(m)) {
     if (t.t === 'x') { const k = D.cats[t.c] ? t.c : '_'; by[k] = (by[k] || 0) + t.a; if (isBill(t.c)) bills += t.a; else flex += t.a; }
     else if (t.t === 'i') inc += t.a;
-    else if (t.t === 's') save += t.a;
+    else if (t.t === 's') { if (fids.has(t.gi)) fund += t.a; else save += t.a; }
   }
-  return (MEMO[key] = { by, flex, bills, inc, save });
+  return (MEMO[key] = { by, flex, bills, inc, save, fund });
 }
 function gstats() {
   if (MEMO.g) return MEMO.g;
@@ -455,16 +460,38 @@ function savDue(m) {
   const sd = savDay(); if (!sd) return null;
   const G = gstats();
   const list = goals().filter(g => !isDone(g) && (!g.created || ymOf(g.created) <= m) && +g.plan > 0).sort(byO)
-    .map(g => ({ g, rem: r2(Math.min(+g.plan - (G.byM[g.id + '|' + m] || 0), goalInfo(g).rem)) })).filter(x => x.rem > 0.5);
+    .map(g => ({ k: 'g', id: g.id, n: g.n, rem: r2(Math.min(+g.plan - (G.byM[g.id + '|' + m] || 0), goalInfo(g).rem)) }))
+    .concat(funds().map(f => ({ k: 'f', id: f.id, n: f.n + ' savings', rem: r2(fundPlan(f, m) - fundIn(f, m)) }))).filter(x => x.rem > 0.5);
   return list.length ? { date: m + '-' + pad(sd), list, total: r2(sum(list.map(x => x.rem))) } : null;
 }
 function savCard(sv) {
   const dd = dayDiff(sv.date, T);
   return '<section class="card callout"><div class="hrow"><span class="k">Savings day</span>' + pill({ k: 'warn', t: dd === 0 ? 'Today' : 'Since ' + fmtD(sv.date), i: 'clock' }) + '</div>'
-    + '<p class="svh">Move <b>' + moneyC(sv.total) + '</b> into savings:</p><div class="svl">' + sv.list.map(x => '<div><span>' + esc(x.g.n) + '</span><b>' + moneyC(x.rem) + '</b></div>').join('') + '</div>'
-    + '<div class="btnrow"><button class="btn sm pri" type="button" data-act="sav-log">' + ico('check') + 'I moved it</button><button class="btn sm" type="button" data-act="nav" data-p="goals">Goals</button></div></section>';
+    + '<p class="svh">Move <b>' + moneyC(sv.total) + '</b> into savings:</p><div class="svl">' + sv.list.map(x => '<div><span>' + esc(x.n) + '</span><b>' + moneyC(x.rem) + '</b><button class="btn xs" type="button" data-act="sav-one" data-v="' + x.k + '" data-id="' + esc(x.id) + '" aria-label="I moved ' + esc(moneyC(x.rem)) + ' to ' + esc(x.n) + '">Moved</button></div>').join('') + '</div>'
+    + '<div class="btnrow"><button class="btn sm pri" type="button" data-act="sav-log">' + ico('check') + (sv.list.length > 1 ? 'I moved it all' : 'I moved it') + '</button><button class="btn sm" type="button" data-act="nav" data-p="goals">Goals</button></div></section>';
 }
 const savRow = sv => '<div class="row" data-act="nav" data-p="goals"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">Savings day</div><div class="d">' + pill({ k: '', t: 'Due ' + fmtD(sv.date), i: 'cal' }) + '</div></div><div class="end"><div class="amt">' + moneyC(sv.total) + '</div></div></div>';
+function fundBal(f) {
+  let s = +f.ob || 0;
+  for (const t of allTx()) { if (t.t === 's' && t.gi === f.id) s += t.a; else if (t.t === 'x' && f.b.includes(t.c) && t.d > f.s) s -= t.a; }
+  return r2(s);
+}
+function fundPlan(f, m) {
+  if (m < ymOf(f.s)) return 0;
+  let s = 0;
+  for (const id of f.b) {
+    const c = D.cats[id]; if (!c || c.k !== 'bill' || !active(c, m)) continue;
+    if (m === ymOf(f.s) && isDueMonth(c, m)) { const dd = dueDate(c, m); if (dd && dd < f.s) continue; }
+    s += billCharge(c, m);
+  }
+  return r2(s);
+}
+const fundIn = (f, m) => r2(sum(txOf(m).filter(t => t.t === 's' && t.gi === f.id).map(t => t.a)));
+function fundNext(f) {
+  let best = null;
+  for (const id of f.b) { const c = D.cats[id]; if (!c) continue; let d = nextDue(c, T); if (d && paidFor(c, ymOf(d)) > EPS) d = nextDue(c, addDays(d, 1)); if (d && (!best || d < best.d)) best = { c, d, a: budgetOf(c, ymOf(d)) }; }
+  return best;
+}
 const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : pd(T).getDate() / daysIn(m); };
 function catStatus(spent, budget, m) {
   const cur = ymOf(T);
@@ -567,7 +594,7 @@ function capMsg(p) {
   return '<p class="note tg">Every dollar is assigned.</p>';
 }
 function txRow(t, noDate) {
-  const c = D.cats[t.c], g = D.goals[t.gi];
+  const c = D.cats[t.c], g = D.goals[t.gi] || fundById(t.gi);
   let title, sub, amt, ic, cls = '';
   if (t.t === 'x') { const cn = c ? c.n : 'Uncategorized'; title = t.n || cn; sub = t.n ? cn : (c && c.k === 'bill' ? 'Bill' : 'Everyday'); amt = moneyC(t.a); ic = chipI(cn); }
   else if (t.t === 'i') { title = t.n || 'Income'; sub = 'Income'; amt = '+' + moneyC(t.a); ic = '<span class="ic inc" aria-hidden="true">' + ico('plus') + '</span>'; cls = 'tg'; }
@@ -578,7 +605,8 @@ function billRow(c, m, b) {
   b = b || billState(c, m);
   const amt = budgetOf(c, m), e = everyOf(c), freq = e > 1 ? everyLabel(e) + ' · ' : '';
   const open = '<div class="row" data-act="cat" data-id="' + esc(c.id) + '">' + chipI(c.n) + '<div class="main"><div class="t">' + esc(c.n) + '</div><div class="d">';
-  if (b.off) return open + esc(everyLabel(e) + ' · ' + b.s.t) + '</div></div><div class="end"><div class="amt">' + money(amt) + '</div><div class="d">' + money(amt / e) + '/mo set aside</div></div></div>';
+  const sf = fundOf(c.id);
+  if (b.off) return open + esc(everyLabel(e) + ' · ' + b.s.t) + '</div></div><div class="end"><div class="amt">' + money(amt) + '</div><div class="d">' + (sf && sf.b.length === 1 ? moneyC(fundBal(sf)) + ' saved' : money(amt / e) + '/mo set aside') + '</div></div></div>';
   const paid = paidFor(c, m), canPay = m <= ymOf(T) || (b.due && dayDiff(T, b.due) <= 10);
   const right = b.paid ? '<div class="amt">' + moneyC(paid) + '</div>' + pill(b.s) : '<div class="amt">' + money(amt) + '</div>' + (canPay ? '<button class="btn xs" type="button" data-act="pay" data-id="' + esc(c.id) + '" data-m="' + m + '">Mark paid</button>' : '');
   const d = b.paid ? freq + (b.due ? 'Due ' + fmtD(b.due) : 'This month') + (Math.abs(paid - amt) > EPS && amt > 0 ? ' · usually ' + money(amt) : '') : '';
@@ -692,6 +720,12 @@ function pGoals() {
   }).join('') + '</div>';
   else h += '<div class="card empty"><p>' + (won.length ? 'Every goal is reached. Set the next one.' : 'Add a goal to start saving toward it.') + '</p></div>';
   h += '<button class="btn pri" type="button" data-act="goal-new">' + ico('plus') + 'New goal</button>';
+  const fds = funds();
+  if (fds.length) h += sect('Bill savings', '<span class="k">Money set aside for bills</span>') + '<div class="card"><div class="rows">' + fds.map(f => {
+    const bal = fundBal(f), nx = fundNext(f), one = f.b.length === 1 && nx, r = r2(fundPlan(f, ymOf(T)) - fundIn(f, ymOf(T)));
+    const d = nx ? 'Next: ' + (one ? '' : esc(nx.c.n) + ' ') + money(nx.a) + ' on ' + fmtD(nx.d) : 'No payment coming up';
+    return '<div class="row" data-act="fund" data-id="' + esc(f.id) + '"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">' + esc(f.n) + '</div>' + (one ? meter(Math.max(0, bal), nx.a) : '') + '<div class="d">' + d + (r > 0.5 ? ' · ' + moneyC(r) + ' to move this month' : '') + '</div></div><div class="end"><div class="amt">' + moneyC(bal) + '</div><div class="d">saved</div></div></div>';
+  }).join('') + '</div></div>';
   if (won.length) h += sect('Reached') + '<div class="card"><div class="rows">' + won.map(x => '<div class="row" data-act="goal" data-id="' + esc(x.g.id) + '"><span class="ic sav" aria-hidden="true">' + ico('check') + '</span><div class="main"><div class="t">' + esc(x.g.n) + '</div><div class="d">' + money(x.i.target) + ' goal' + (x.i.hit ? ' · reached ' + fmtDY(x.i.hit) : '') + '</div></div><div class="end">' + pill(x.i.status) + '</div></div>').join('') + '</div></div>';
   return h;
 }
@@ -846,7 +880,16 @@ function makeDemo() {
 
 // ---------- data cleaning and conversion ----------
 function numMap(m) { const o = {}; for (const [k, x] of Object.entries(obj(m))) if (isYM(k) && x !== null && x !== '' && isFinite(+x)) o[k] = +x; return o; }
-function cleanSettings(v) { const s = obj(v); if (!isDate(s.setup)) return null; const pay = obj(s.pay); return { v: 1, setup: s.setup, pay: Object.assign({ f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, Number.isInteger(+pay.sd) && +pay.sd >= 1 && +pay.sd <= 28 ? { sd: +pay.sd } : {}), inc: numMap(s.inc) }; }
+function cleanSettings(v) { const s = obj(v); if (!isDate(s.setup)) return null; const pay = obj(s.pay); return { v: 1, setup: s.setup, pay: Object.assign({ f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, Number.isInteger(+pay.sd) && +pay.sd >= 1 && +pay.sd <= 28 ? { sd: +pay.sd } : {}, cleanFunds(pay.fd)), inc: numMap(s.inc) }; }
+function cleanFunds(v) {
+  const fd = {};
+  for (const [k, f] of Object.entries(v && typeof v === 'object' ? v : {})) {
+    if (!f || typeof f !== 'object' || !isDate(f.s)) continue;
+    fd[k] = { n: typeof f.n === 'string' && f.n.trim() ? f.n.trim().slice(0, 40) : 'Bill savings', b: Array.isArray(f.b) ? f.b.filter(x => typeof x === 'string' && x) : [], s: f.s, o: +f.o || 0 };
+    if (+f.ob) fd[k].ob = r2(+f.ob);
+  }
+  return Object.keys(fd).length ? { fd } : {};
+}
 const cleanCat = (v, k) => ({ id: k, n: String(v.n || 'Untitled').slice(0, 40), k: v.k === 'bill' ? 'bill' : 'flex', b: numMap(v.b), from: isYM(v.from) ? v.from : null, end: isYM(v.end) ? v.end : null, due: +v.due >= 1 && +v.due <= 31 ? Math.floor(+v.due) : null, auto: !!v.auto, every: v.k === 'bill' && [2, 3, 6, 12].includes(+v.every) ? +v.every : 1, cyc: isYM(v.cyc) ? v.cyc : null, o: +v.o || 0 });
 const cleanGoal = (v, k) => ({ id: k, n: String(v.n || 'Goal').slice(0, 40), target: Math.max(0, +v.target || 0), start: +v.start || 0, plan: Math.max(0, +v.plan || 0), date: isDate(v.date) ? v.date : '', created: isDate(v.created) ? v.created : null, o: +v.o || 0 });
 const cleanTx = (v, k) => { const a = +v.a; if (!isDate(v.d) || !isFinite(a)) return null; return { id: k, d: v.d, a: r2(a), t: v.t === 'i' || v.t === 's' ? v.t : 'x', c: typeof v.c === 'string' && v.c ? v.c : null, gi: typeof v.gi === 'string' && v.gi ? v.gi : null, n: typeof v.n === 'string' ? v.n.slice(0, 120) : '' }; };
@@ -1010,11 +1053,11 @@ function openTx(init) {
 }
 function txForm() {
   const m = ymOf(isDate(F.d) ? F.d : T), cl = cats().filter(c => active(c, m) || c.id === F.c).sort(byO), fl = cl.filter(c => c.k !== 'bill'), bl = cl.filter(c => c.k === 'bill');
-  const gl = goals().filter(g => !isDone(g) || g.id === F.gi).sort(byO), names = { x: 'spending', i: 'income', s: 'savings' };
+  const gl = goals().filter(g => !isDone(g) || g.id === F.gi).sort(byO), fds = funds(), names = { x: 'spending', i: 'income', s: 'savings' };
   const chips = (arr, act, sel) => '<div class="chips">' + arr.map(x => '<button type="button" class="chipbtn' + (x.id === sel ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(x.id) + '" aria-pressed="' + (x.id === sel) + '">' + esc(x.n) + '</button>').join('') + '</div>';
   let pick = '';
   if (F.t === 'x') pick = cl.length ? '<div class="field"><span>Category</span>' + (fl.length ? chips(fl, 'f-c', F.c) : '') + (bl.length ? '<div class="sub3">Bills</div>' + chips(bl, 'f-c', F.c) : '') + '</div>' : '<p class="note" style="margin:0 0 14px">Add a category on the Budget tab first.</p>';
-  if (F.t === 's') pick = gl.length ? '<div class="field"><span>Goal</span>' + chips(gl, 'f-g', F.gi) + '</div><div class="seg" style="margin-bottom:14px">' + [[1, 'Add to goal'], [-1, 'Take out']].map(([v, l]) => '<button type="button" data-act="f-dir" data-v="' + v + '" class="' + (F.dir === v ? 'on' : '') + '" aria-pressed="' + (F.dir === v) + '">' + l + '</button>').join('') + '</div>' : '<p class="note" style="margin:0 0 14px">Add a savings goal on the Goals tab first.</p>';
+  if (F.t === 's') pick = gl.length || fds.length ? '<div class="field"><span>' + (fds.length ? 'Goal or bill savings' : 'Goal') + '</span>' + (gl.length ? chips(gl, 'f-g', F.gi) : '') + (fds.length ? '<div class="sub3">Bill savings</div>' + chips(fds, 'f-g', F.gi) : '') + '</div><div class="seg" style="margin-bottom:14px">' + [[1, 'Put in'], [-1, 'Take out']].map(([v, l]) => '<button type="button" data-act="f-dir" data-v="' + v + '" class="' + (F.dir === v ? 'on' : '') + '" aria-pressed="' + (F.dir === v) + '">' + l + '</button>').join('') + '</div>' : '<p class="note" style="margin:0 0 14px">Add a savings goal on the Goals tab first.</p>';
   return '<div class="ph"><h3>' + (F.id ? 'Edit ' : 'Add ') + names[F.t] + '</h3>' + closeBtn + '</div>'
     + '<div class="seg" style="margin-bottom:16px">' + [['x', 'Spending'], ['i', 'Income'], ['s', 'Savings']].map(([v, l]) => '<button type="button" data-act="f-t" data-v="' + v + '" class="' + (F.t === v ? 'on' : '') + '" aria-pressed="' + (F.t === v) + '">' + l + '</button>').join('') + '</div>'
     + '<form id="txf" novalidate><label class="field amtf"><span>Amount</span><div class="money-in"><span>$</span><input id="f-a" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + esc(F.a) + '"></div></label>' + pick
@@ -1028,17 +1071,17 @@ function submitTx() {
   if (!(a > 0)) return fail('Enter an amount.');
   if (!isDate(F.d)) return fail('Pick a date.');
   if (F.t === 'x' && !D.cats[F.c]) return fail('Pick a category.');
-  if (F.t === 's' && !D.goals[F.gi]) return fail(goals().length ? 'Pick a goal.' : 'Add a savings goal first.');
+  if (F.t === 's' && !D.goals[F.gi] && !fundById(F.gi)) return fail(goals().length || funds().length ? 'Pick where the money went.' : 'Add a savings goal first.');
   const tx = { id: F.id || newId(), d: F.d, a: F.t === 's' && F.dir < 0 ? -a : a, t: F.t, c: F.t === 'x' ? F.c : null, gi: F.t === 's' ? F.gi : null, n: F.n.trim().slice(0, 80) };
   const isNew = !F.id;
   closePanel();
   putTx(tx);
-  if (isNew) toast(tx.t === 'x' ? moneyC(a) + ' · ' + D.cats[tx.c].n : tx.t === 'i' ? '+' + moneyC(a) + ' income' : moneyC(a) + (tx.a < 0 ? ' taken from ' : ' saved to ') + D.goals[tx.gi].n, { label: 'Undo', fn: () => dropTx(tx) });
+  if (isNew) toast(tx.t === 'x' ? moneyC(a) + ' · ' + D.cats[tx.c].n : tx.t === 'i' ? '+' + moneyC(a) + ' income' : moneyC(a) + (tx.a < 0 ? ' taken from ' : ' saved to ') + savName(tx.gi), { label: 'Undo', fn: () => dropTx(tx) });
   else toast('Saved.');
 }
 function openCat(c, kind) {
   const m = S.page === 'budget' && S.bm ? S.bm : ymOf(T);
-  F = { kind: 'cat', id: c ? c.id : null, n: c ? c.n : '', k: c ? c.k : (kind === 'bill' ? 'bill' : 'flex'), amt: c ? fmtIn(budgetOf(c, m) || hv(c.b, m)) : '', due: c && c.due ? String(c.due) : '', auto: !!(c && c.auto), every: c ? everyOf(c) : 1, nd: c && everyOf(c) > 1 ? (nextDue(c, T) || '') : '', m };
+  F = { kind: 'cat', id: c ? c.id : null, n: c ? c.n : '', k: c ? c.k : (kind === 'bill' ? 'bill' : 'flex'), amt: c ? fmtIn(budgetOf(c, m) || hv(c.b, m)) : '', due: c && c.due ? String(c.due) : '', auto: !!(c && c.auto), every: c ? everyOf(c) : 1, nd: c && everyOf(c) > 1 ? (nextDue(c, T) || '') : '', fd: c && fundOf(c.id) ? fundOf(c.id).id : '', m };
   showPanel(catForm());
 }
 function catForm() {
@@ -1050,6 +1093,7 @@ function catForm() {
     + '<label class="field"><span id="c-al">' + amtLabel(F.k, F.every) + '</span><div class="money-in"><span>$</span><input id="c-a" inputmode="decimal" autocomplete="off" value="' + esc(F.amt) + '" placeholder="0"></div></label>'
     + '<div id="billf"' + (F.k === 'bill' ? '' : ' hidden') + '><label class="field" id="c-dayf"' + (F.every > 1 ? ' hidden' : '') + '><span>Due day of the month</span><input id="c-due" inputmode="numeric" maxlength="2" autocomplete="off" value="' + esc(F.due) + '" placeholder="15"></label>'
     + '<label class="field" id="c-ndf"' + (F.every > 1 ? '' : ' hidden') + '><span>Next due date</span><input id="c-nd" type="date" value="' + esc(F.nd) + '"></label>'
+    + '<label class="field" id="c-fdf"' + (F.every > 1 && funds().length ? '' : ' hidden') + '><span>Saved in</span><select id="c-fd"><option value="">Not tracked</option>' + funds().map(f => '<option value="' + esc(f.id) + '"' + (F.fd === f.id ? ' selected' : '') + '>' + esc(f.n) + ' savings</option>').join('') + '</select></label>'
     + '<p class="note" id="c-set" style="margin:-4px 0 12px"' + (F.every > 1 ? '' : ' hidden') + '>' + setAsideNote(F.amt, F.every) + '</p>'
     + '<label class="check"><input id="c-auto" type="checkbox"' + (F.auto ? ' checked' : '') + '>Paid automatically (autopay)</label></div>'
     + '<p class="note" style="margin:0 0 10px">Amount changes apply from ' + fmtM(F.m) + ' on. Earlier months keep theirs.</p><p class="err" id="f-err" role="alert"></p>'
@@ -1062,7 +1106,7 @@ function refreshCatForm() {
   const e = F.k === 'bill' ? (+$('#c-ev').value || 1) : 1;
   F.every = e;
   $('#c-evf').hidden = F.k !== 'bill'; $('#billf').hidden = F.k !== 'bill';
-  $('#c-dayf').hidden = e > 1; $('#c-ndf').hidden = e === 1; $('#c-set').hidden = e === 1;
+  $('#c-dayf').hidden = e > 1; $('#c-ndf').hidden = e === 1; $('#c-set').hidden = e === 1; $('#c-fdf').hidden = e === 1 || !funds().length;
   $('#c-al').textContent = amtLabel(F.k, e); $('#c-set').textContent = setAsideNote($('#c-a').value, e);
 }
 function submitCat() {
@@ -1072,7 +1116,8 @@ function submitCat() {
   const old = F.id ? D.cats[F.id] : null, m = F.m;
   const c = old ? JSON.parse(JSON.stringify(old)) : { id: newId(), from: m, end: null, o: nextO(cats()), b: {} };
   c.n = n.slice(0, 40); c.k = F.k;
-  if (!old || !active(old, m) || Math.abs(budgetOf(old, m) - amt) > EPS) c.b = Object.assign({}, c.b, { [m]: amt });
+  const keepOff = old && !active(old, m) && !(old.end && old.end < m) && Math.abs(hv(old.b, m) - amt) <= EPS;
+  if (!keepOff && (!old || !active(old, m) || Math.abs(budgetOf(old, m) - amt) > EPS)) c.b = Object.assign({}, c.b, { [m]: amt });
   if (c.k === 'bill') {
     const e = +$('#c-ev').value || 1;
     c.every = e; c.auto = $('#c-auto').checked;
@@ -1080,8 +1125,11 @@ function submitCat() {
     else { const nd = $('#c-nd').value; if (!isDate(nd)) { err.textContent = 'Pick the next date it’s due.'; return; } c.due = pd(nd).getDate(); c.cyc = ymOf(nd); }
   } else { c.due = null; c.auto = false; c.every = 1; c.cyc = null; }
   if (c.end && c.end <= m) c.end = null;
-  if (!c.from || c.from > m) c.from = m;
-  closePanel(); putCat(c); toast(old ? 'Saved.' : 'Added ' + c.n + '.');
+  if (!c.from || (c.from > m && !keepOff)) c.from = m;
+  const want = c.k === 'bill' && c.every > 1 && $('#c-fd') ? $('#c-fd').value : '', curF = fundOf(c.id);
+  closePanel(); putCat(c);
+  if ((curF ? curF.id : '') !== want) { const fd = {}; for (const f of funds()) { const b = f.b.filter(x => x !== c.id); if (f.id === want) b.push(c.id); fd[f.id] = { b }; } putSettings({ pay: { fd } }); }
+  toast(old ? 'Saved.' : 'Added ' + c.n + '.');
 }
 function deleteCat() {
   const c = D.cats[F && F.id]; if (!c) return;
@@ -1213,7 +1261,12 @@ function onClick(e) {
     case 'g-del': deleteGoal(); break;
     case 'pay-save': { const f = $('#p-f').value, amt = parseAmt($('#p-a').value), m = ymOf(T); if (!(amt > 0)) { toast('Enter the amount of one paycheck.'); break; } putSettings({ pay: { f, a: amt }, inc: { [m]: r2(amt * payMult(f)) } }); toast('Pay updated from ' + monName(m) + ' on.'); break; }
     case 'theme': lsSet(LSK.theme, v); applyTheme(v); render(); break;
-    case 'sav-log': { const sv = savDue(ymOf(T)); if (!sv) break; const txs = sv.list.map(x => ({ id: newId(), d: T, a: x.rem, t: 's', c: null, gi: x.g.id, n: 'Savings day' })); txs.forEach(putTx); toast(moneyC(sv.total) + ' saved to ' + plural(txs.length, 'goal') + '.', { label: 'Undo', fn: () => txs.forEach(dropTx) }); break; }
+    case 'sav-log': case 'sav-one': {
+      const sv = savDue(ymOf(T)); if (!sv) break;
+      const items = a === 'sav-one' ? sv.list.filter(x => x.k === v && x.id === id) : sv.list; if (!items.length) break;
+      const txs = items.map(x => ({ id: newId(), d: T, a: x.rem, t: 's', c: null, gi: x.id, n: 'Savings day' })); txs.forEach(putTx);
+      toast(moneyC(sum(items.map(x => x.rem))) + ' moved to ' + (items.length === 1 ? items[0].n : plural(items.length, 'account')) + '.', { label: 'Undo', fn: () => txs.forEach(dropTx) }); break; }
+    case 'fund': { const f = fundById(id); if (!f) break; const r = r2(fundPlan(f, ymOf(T)) - fundIn(f, ymOf(T))); openTx({ t: 's', gi: f.id, a: r > 0.5 ? r : '', n: '' }); break; }
     case 's-add': {
       const l = el.dataset.l; S.draft[l].push(l === 'goals' ? { n: '', t: '', s: '', m: '', d: '' } : l === 'bills' ? { n: '', a: '', d: '' } : { n: '', a: '' }); saveDraft();
       $('#main').innerHTML = pSetup(); const inp = $('[data-k="' + l + '.' + (S.draft[l].length - 1) + '.n"]'); if (inp) inp.focus(); break;
