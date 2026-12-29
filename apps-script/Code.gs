@@ -16,8 +16,8 @@
  */
 
 const TABS = {
-  tx: { name: 'Transactions', head: ['Date', 'Type', 'Category', 'Goal', 'Note', 'Amount', 'ID', 'Category ID', 'Goal ID', 'Updated'], text: [7, 8, 9], money: [6], date: [1] },
-  cat: { name: 'Categories', head: ['Name', 'Kind', 'Amount', 'How often', 'Due day', 'Autopay', 'ID', 'Amount by month', 'From', 'Until', 'Order', 'Every (months)', 'Cycle month'], text: [7, 8, 9, 10, 13], money: [3], date: [] },
+  tx: { name: 'Transactions', head: ['Date', 'Type', 'Category', 'Goal', 'Note', 'Amount', 'ID', 'Category ID', 'Goal ID', 'Updated', 'Card', 'Card ID'], text: [7, 8, 9, 11, 12], money: [6], date: [1] },
+  cat: { name: 'Categories', head: ['Name', 'Kind', 'Amount', 'How often', 'Due day', 'Autopay', 'ID', 'Amount by month', 'From', 'Until', 'Order', 'Every (months)', 'Cycle month', 'Card', 'Card ID'], text: [7, 8, 9, 10, 13, 14, 15], money: [3], date: [] },
   goal: { name: 'Goals', head: ['Name', 'Target', 'Starting balance', 'Monthly plan', 'Target date', 'ID', 'Created', 'Order'], text: [6], money: [2, 3, 4], date: [5, 7] },
   set: { name: 'Settings', head: ['Setting', 'Value'], text: [1, 2], money: [], date: [] }
 };
@@ -49,10 +49,16 @@ function book_() {
   return ss;
 }
 
+const HEADS_OK = {};
 function sheet_(k) {
   const t = TABS[k], ss = book_();
   let sh = ss.getSheetByName(t.name);
   if (!sh) sh = ss.insertSheet(t.name);
+  if (!HEADS_OK[k] && sh.getLastRow() > 0) {
+    const have = sh.getRange(1, 1, 1, t.head.length).getValues()[0];
+    if (have.some((v, i) => str_(v) !== t.head[i])) sh.getRange(1, 1, 1, t.head.length).setValues([t.head]).setFontWeight('bold');
+  }
+  HEADS_OK[k] = true;
   if (sh.getLastRow() === 0) {
     sh.getRange(1, 1, 1, t.head.length).setValues([t.head]).setFontWeight('bold');
     sh.setFrozenRows(1);
@@ -62,6 +68,14 @@ function sheet_(k) {
     t.date.forEach(c => sh.getRange(2, c, rows, 1).setNumberFormat('yyyy-mm-dd'));
   }
   return sh;
+}
+
+// Run this from the editor to check the connection reads your sheet. It only reads.
+function checkSync() {
+  const d = load_();
+  const msg = 'OK: ' + d.tx.length + ' transactions, ' + d.cats.length + ' categories, ' + d.goals.length + ' goals, ' + ((d.settings && d.settings.cards) || []).length + ' cards';
+  console.log(msg);
+  return msg;
 }
 
 // ---------- web app ----------
@@ -160,18 +174,28 @@ function month_(v, tz) {
 }
 
 function num_(v) { return v === '' || v === null ? 0 : Number(v) || 0; }
-function json_(v) { try { return v ? JSON.parse(v) : {}; } catch (e) { return {}; } }
+function json_(v) { try { const o = v ? JSON.parse(v) : {}; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+function arr_(v) { try { const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function str_(v) { return String(v == null ? '' : v); }
 
 function load_() {
   const tz = Session.getScriptTimeZone();
-  const tx = rows_('tx').filter(r => r[6]).map(r => ({ id: str_(r[6]), d: day_(r[0], tz), t: TYPE_IN[r[1]] || 'x', n: str_(r[4]), a: num_(r[5]), c: r[7] ? str_(r[7]) : null, gi: r[8] ? str_(r[8]) : null }));
-  const cats = rows_('cat').filter(r => r[6]).map(r => ({ id: str_(r[6]), n: str_(r[0]), k: r[1] === 'Bill' ? 'bill' : 'flex', due: r[4] ? Number(r[4]) : null, auto: r[5] === true || r[5] === 'Yes', b: json_(r[7]), from: month_(r[8], tz), end: month_(r[9], tz), o: num_(r[10]), every: Number(r[11]) || 1, cyc: month_(r[12], tz) }));
+  const tx = rows_('tx').filter(r => r[6]).map(r => ({ id: str_(r[6]), d: day_(r[0], tz), t: TYPE_IN[r[1]] || 'x', n: str_(r[4]), a: num_(r[5]), c: r[7] ? str_(r[7]) : null, gi: r[8] ? str_(r[8]) : null, cd: r[11] ? str_(r[11]) : null }));
+  const cats = rows_('cat').filter(r => r[6]).map(r => ({ id: str_(r[6]), n: str_(r[0]), k: r[1] === 'Bill' ? 'bill' : 'flex', due: r[4] ? Number(r[4]) : null, auto: r[5] === true || r[5] === 'Yes', b: json_(r[7]), from: month_(r[8], tz), end: month_(r[9], tz), o: num_(r[10]), every: Number(r[11]) || 1, cyc: month_(r[12], tz), cd: r[14] ? str_(r[14]) : null }));
   const goals = rows_('goal').filter(r => r[5]).map(r => ({ id: str_(r[5]), n: str_(r[0]), target: num_(r[1]), start: num_(r[2]), plan: num_(r[3]), date: r[4] ? day_(r[4], tz) : '', created: r[6] ? day_(r[6], tz) : null, o: num_(r[7]) }));
   const set = {};
   rows_('set').forEach(r => { if (r[0]) set[str_(r[0])] = r[1]; });
-  const settings = set.setup ? { setup: day_(set.setup, tz), pay: json_(set.pay), inc: json_(set.inc) } : null;
+  const settings = set.setup ? settingsOut_(set, tz) : null;
   return { settings: settings, cats: cats, goals: goals, tx: tx };
+}
+
+// Settings tab rows: setup, pay, inc, savings day, bill savings, cards. Older copies of the app kept the
+// savings day and bill savings inside "pay", so those are still read from there and sent there too.
+function settingsOut_(set, tz) {
+  const pay = json_(set.pay), sd = Number(set['savings day']) || Number(pay.sd) || null;
+  const fd = set['bill savings'] ? json_(set['bill savings']) : (pay.fd || {});
+  const legacy = Object.assign({}, pay, sd ? { sd: sd } : {}, Object.keys(fd).length ? { fd: fd } : {});
+  return { setup: day_(set.setup, tz), pay: legacy, inc: json_(set.inc), sd: sd, fd: fd, cards: arr_(set.cards) };
 }
 
 function hasData_() {
@@ -187,21 +211,28 @@ function latestAmount_(b) {
 }
 
 function names_() {
-  const r = { cats: {}, goals: {} };
+  const r = { cats: {}, goals: {}, cards: {} };
   rows_('cat').forEach(row => { if (row[6]) r.cats[str_(row[6])] = str_(row[0]); });
   rows_('goal').forEach(row => { if (row[5]) r.goals[str_(row[5])] = str_(row[0]); });
+  rows_('set').forEach(row => { if (row[0] === 'cards') arr_(row[1]).forEach(c => { if (c && c.id) r.cards[str_(c.id)] = str_(c.n); }); });
   return r;
 }
+const cardCells_ = (v, names) => [v.cd ? txt_((names && names.cards[v.cd]) || '') : '', v.cd ? str_(v.cd) : ''];
 
 function toRow_(k, v, names) {
-  if (k === 'tx') return [str_(v.d), TYPE_OUT[v.t] || 'Spending', v.c ? txt_(names.cats[v.c] || '') : '', v.gi ? txt_(names.goals[v.gi] || '') : '', txt_(v.n), Number(v.a) || 0, str_(v.id), v.c ? str_(v.c) : '', v.gi ? str_(v.gi) : '', new Date()];
-  if (k === 'cat') { const every = v.k === 'bill' ? (Number(v.every) || 1) : 1; return [txt_(v.n), v.k === 'bill' ? 'Bill' : 'Everyday', latestAmount_(v.b), EVERY_OUT[every] || 'Monthly', v.due || '', v.k === 'bill' ? (v.auto ? 'Yes' : 'No') : '', str_(v.id), JSON.stringify(v.b || {}), v.from || '', v.end || '', Number(v.o) || 0, every, v.cyc || '']; }
+  if (k === 'tx') return [str_(v.d), TYPE_OUT[v.t] || 'Spending', v.c ? txt_(names.cats[v.c] || '') : '', v.gi ? txt_(names.goals[v.gi] || '') : '', txt_(v.n), Number(v.a) || 0, str_(v.id), v.c ? str_(v.c) : '', v.gi ? str_(v.gi) : '', new Date()].concat(cardCells_(v, names));
+  if (k === 'cat') { const every = v.k === 'bill' ? (Number(v.every) || 1) : 1; return [txt_(v.n), v.k === 'bill' ? 'Bill' : 'Everyday', latestAmount_(v.b), EVERY_OUT[every] || 'Monthly', v.due || '', v.k === 'bill' ? (v.auto ? 'Yes' : 'No') : '', str_(v.id), JSON.stringify(v.b || {}), v.from || '', v.end || '', Number(v.o) || 0, every, v.cyc || ''].concat(v.k === 'bill' ? cardCells_(v, names) : ['', '']); }
   return [txt_(v.n), Number(v.target) || 0, Number(v.start) || 0, Number(v.plan) || 0, v.date || '', str_(v.id), v.created || '', Number(v.o) || 0];
 }
 
 function writeSettings_(v) {
-  const sh = sheet_('set'), n = sh.getLastRow() - 1;
-  const rows = [['setup', str_(v.setup)], ['pay', JSON.stringify(v.pay || {})], ['inc', JSON.stringify(v.inc || {})]];
+  const sh = sheet_('set'), n = sh.getLastRow() - 1, cur = {};
+  rows_('set').forEach(r => { if (r[0]) cur[str_(r[0])] = r[1]; });
+  const pay = Object.assign({}, v.pay || {}), sd = v.sd != null ? v.sd : pay.sd, fd = v.fd || pay.fd || {};
+  delete pay.sd; delete pay.fd;
+  // An older copy of the app doesn't send cards, so keep the ones already saved.
+  const cards = Array.isArray(v.cards) ? JSON.stringify(v.cards) : str_(cur.cards || '[]');
+  const rows = [['setup', str_(v.setup)], ['pay', JSON.stringify(pay)], ['inc', JSON.stringify(v.inc || {})], ['savings day', sd ? String(sd) : ''], ['bill savings', JSON.stringify(fd)], ['cards', cards]];
   if (n > 0) sh.getRange(2, 1, n, 2).clearContent();
   prep_(sh, 'set', 2, rows.length);
   sh.getRange(2, 1, rows.length, 2).setValues(rows);
@@ -211,10 +242,11 @@ function save_(changes) {
   const by = { tx: [], cat: [], goal: [], set: [] };
   changes.forEach(c => { if (c && by[c.k] && (c.k === 'set' || c.id)) by[c.k].push(c); });
   if (by.set.length) { const last = by.set[by.set.length - 1].v; if (last) writeSettings_(last); }
-  if (by.cat.length) upsert_('cat', by.cat, null);
+  const names = by.cat.length || by.tx.length ? names_() : null;
+  if (by.cat.length) upsert_('cat', by.cat, names);
   if (by.goal.length) upsert_('goal', by.goal, null);
-  if (by.tx.length) upsert_('tx', by.tx, names_());
-  if (by.cat.length || by.goal.length) refreshNames_();
+  if (by.tx.length) upsert_('tx', by.tx, by.cat.length ? names_() : names);
+  if (by.cat.length || by.goal.length || by.set.length) refreshNames_();
 }
 
 function upsert_(k, list, names) {
@@ -233,9 +265,20 @@ function upsert_(k, list, names) {
 }
 
 function refreshNames_() {
+  const L = names_();
+  // card names on bills, then on transactions
+  const cs = sheet_('cat'), cn = cs.getLastRow() - 1;
+  if (cn > 0) {
+    const ci = cs.getRange(2, 15, cn, 1).getValues(), cc = cs.getRange(2, 14, cn, 1).getValues();
+    const nx = ci.map((r, i) => [r[0] ? txt_(L.cards[str_(r[0])] != null ? L.cards[str_(r[0])] : cc[i][0]) : '']);
+    if (nx.some((r, i) => r[0] !== cc[i][0])) cs.getRange(2, 14, cn, 1).setValues(nx);
+  }
   const sh = sheet_('tx'), n = sh.getLastRow() - 1;
   if (n <= 0) return;
-  const L = names_(), ids = sh.getRange(2, 8, n, 2).getValues(), cur = sh.getRange(2, 3, n, 2).getValues();
+  const ki = sh.getRange(2, 12, n, 1).getValues(), kc = sh.getRange(2, 11, n, 1).getValues();
+  const kn = ki.map((r, i) => [r[0] ? txt_(L.cards[str_(r[0])] != null ? L.cards[str_(r[0])] : kc[i][0]) : '']);
+  if (kn.some((r, i) => r[0] !== kc[i][0])) sh.getRange(2, 11, n, 1).setValues(kn);
+  const ids = sh.getRange(2, 8, n, 2).getValues(), cur = sh.getRange(2, 3, n, 2).getValues();
   let changed = false;
   const next = ids.map((r, i) => {
     const a = r[0] ? txt_(L.cats[str_(r[0])] != null ? L.cats[str_(r[0])] : cur[i][0]) : '';
@@ -273,10 +316,11 @@ function replaceAll_(d) {
   const cats = Array.isArray(d.cats) ? d.cats.filter(v => v && v.id) : [];
   const goals = Array.isArray(d.goals) ? d.goals.filter(v => v && v.id) : [];
   const tx = Array.isArray(d.tx) ? d.tx.filter(v => v && v.id) : [];
-  const names = { cats: {}, goals: {} };
+  const names = { cats: {}, goals: {}, cards: {} };
+  (d.settings && Array.isArray(d.settings.cards) ? d.settings.cards : []).forEach(c => { if (c && c.id) names.cards[str_(c.id)] = str_(c.n); });
   cats.forEach(v => { names.cats[str_(v.id)] = str_(v.n); });
   goals.forEach(v => { names.goals[str_(v.id)] = str_(v.n); });
-  block_('cat', cats.map(v => toRow_('cat', v, null)));
+  block_('cat', cats.map(v => toRow_('cat', v, names)));
   block_('goal', goals.map(v => toRow_('goal', v, null)));
   block_('tx', tx.sort((a, b) => str_(a.d) < str_(b.d) ? -1 : 1).map(v => toRow_('tx', v, names)));
 }
