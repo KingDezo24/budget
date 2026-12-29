@@ -739,7 +739,7 @@ function billRow(c, m, b) {
   const amt = budgetOf(c, m), e = everyOf(c), freq = e > 1 ? everyLabel(e) + ' · ' : '';
   const open = '<div class="row" data-act="cat" data-id="' + esc(c.id) + '">' + chipI(c.n) + '<div class="main"><div class="t">' + esc(c.n) + '</div><div class="d">';
   const sf = fundOf(c.id);
-  if (b.off) return open + esc(everyLabel(e) + ' · ' + b.s.t) + '</div></div><div class="end"><div class="amt">' + money(amt) + '</div><div class="d">' + (sf && sf.b.length === 1 ? moneyC(fundBal(sf)) + ' saved' : money(amt / e) + '/mo set aside') + '</div></div></div>';
+  if (b.off) return open + esc(everyLabel(e) + ' · ' + b.s.t) + '</div></div><div class="end"><div class="amt">' + money(amt) + '</div><div class="d">' + moneyC(r2(amt / e)) + ' a month' + '</div></div></div>';
   const paid = paidFor(c, m), canPay = m <= ymOf(T) || (b.due && dayDiff(T, b.due) <= 10);
   const right = b.paid ? '<div class="amt">' + moneyC(paid) + '</div>' + pill(b.s) : '<div class="amt">' + money(amt) + '</div>' + (canPay ? '<button class="btn xs" type="button" data-act="pay" data-id="' + esc(c.id) + '" data-m="' + m + '">Mark paid</button>' : '');
   const d = b.paid ? freq + (b.due ? 'Due ' + fmtD(b.due) : 'This month') + (Math.abs(paid - amt) > EPS && amt > 0 ? ' · usually ' + money(amt) : '') : '';
@@ -825,10 +825,25 @@ function pSpending() {
   return h + '</div></div>';
 }
 
-function fundRow(f) {
-  const bal = fundBal(f), nx = fundNext(f), one = f.b.length === 1 && nx, r = r2(fundPlan(f, ymOf(T)) - fundIn(f, ymOf(T)));
-  const d = nx ? 'Next: ' + (one ? '' : esc(nx.c.n) + ' ') + money(nx.a) + ' on ' + fmtD(nx.d) : 'No payment coming up';
-  return '<div class="row" data-act="fund" data-id="' + esc(f.id) + '"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">' + esc(f.n) + '</div>' + (one ? meter(Math.max(0, bal), nx.a) : '') + '<div class="d">' + d + (r > 0.5 ? ' · ' + moneyC(r) + ' to move this month' : '') + '</div></div><div class="end"><div class="amt">' + moneyC(bal) + '</div><div class="d">saved</div></div></div>';
+// One bill savings account: what to save each month for it (each bill's share listed when it covers
+// several), what's saved, and the next bill. A month that has to catch up for a bill shows that month's amount.
+function fundMonth(f, m) {
+  const st = ymOf(f.s), mm = m < st ? st : m;
+  const parts = f.b.map(id => D.cats[id]).filter(c => c && c.k === 'bill' && active(c, mm)).map(c => ({ c, v: r2(monthlyEq(c, mm)) }));
+  const usual = r2(sum(parts.map(x => monthlyEq(x.c, mm)))), now = m < st ? usual : fundPlan(f, m);
+  return { st, parts, usual, now, extra: now - usual > 0.5 };
+}
+function fundRow(f, m) {
+  const cur = ymOf(T); m = m || cur;
+  const bal = fundBal(f), nx = fundNext(f), one = f.b.length === 1 && nx, x = fundMonth(f, m), live = m === cur && m >= x.st;
+  const left = live ? r2(fundPlan(f, m) - fundIn(f, m)) : 0, moved = live ? fundIn(f, m) : 0;
+  const nxt = nx ? (one ? money(nx.a) + ' due ' : esc(nx.c.n) + ' ' + money(nx.a) + ' on ') + fmtD(nx.d) : 'no bill coming up';
+  const why = x.extra ? plan(m).catchUp.filter(z => f.b.includes(z.c.id)).map(z => esc(z.c.n)) : [];
+  const lines = [];
+  if (x.parts.length > 1) lines.push(x.parts.map(z => esc(z.c.n) + ' ' + moneyC(z.v)).join(' · '));
+  lines.push(m < x.st ? 'Starts ' + fmtM(x.st) + ' · ' + nxt : moneyC(bal) + ' saved · ' + nxt + (left > 0.5 ? ' · ' + moneyC(left) + ' to move' : moved > EPS ? ' · moved this month' : ''));
+  if (x.extra) lines.push('Usually ' + moneyC(x.usual) + ' a month. ' + monName(m) + ' is higher so ' + (why.length ? andList(why) : 'the next bill') + (why.length > 1 ? ' are' : ' is') + ' covered.');
+  return '<div class="row" data-act="fund" data-id="' + esc(f.id) + '"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">' + esc(f.n) + '</div>' + (one ? meter(Math.max(0, bal), nx.a) : '') + lines.map(z => '<div class="d">' + z + '</div>').join('') + '</div><div class="end"><div class="amt">' + moneyC(x.now) + '</div><div class="d">' + (x.extra ? 'this month' : 'a month') + '</div></div></div>';
 }
 // ---------- reports ----------
 // Which month and year the reports show: what was picked, else the month (or year) just finished
@@ -1079,7 +1094,8 @@ function pBills() {
   if (later.length) h += sect('Paid less often') + '<section class="card"><div class="rows">' + later.map(x => billRow(x.c, m)).join('') + '</div></section>';
   h += '</div><div>';
   const fds = funds();
-  if (fds.length) h += sect('Bill savings', '<span class="k">Money saved for bills</span>') + '<div class="card"><div class="rows">' + fds.map(fundRow).join('') + '</div></div>';
+  const fms = fds.map(f => fundMonth(f, m)), fx = fms.some(z => z.extra);
+  if (fds.length) h += sect('Bill savings', '<span class="k">' + moneyC(sum(fms.map(z => z.now))) + (fx ? ' this month' : ' a month') + '</span>') + '<div class="card"><div class="rows">' + fds.map(f => fundRow(f, m)).join('') + '</div></div>';
   return h + '</div></div>';
 }
 
@@ -1091,7 +1107,7 @@ function pSavings() {
   let h = head('Goals', 'Savings');
   const sv = savDue(cur), nx = sv && sv.date > T ? sv : sv ? null : savDue(addM(cur, 1));
   if (sv && sv.date <= T) h += savCard(sv);
-  else if (nx) h += '<section class="card"><div class="hrow"><span class="k">Next savings day</span>' + pill({ k: '', t: fmtD(nx.date), i: 'cal' }) + '</div><p class="svh" style="margin:8px 0 0">' + moneyC(nx.total) + ' to move into ' + plural(nx.list.length, 'account') + '</p></section>';
+  else if (nx) h += '<section class="card"><div class="hrow"><span class="k">Next savings day</span>' + pill({ k: '', t: fmtD(nx.date), i: 'cal' }) + '</div><p class="svh" style="margin:8px 0 0">' + moneyC(nx.total) + ' to move into ' + plural(nx.list.length, 'account') + '</p><div class="svl" style="margin-bottom:0">' + nx.list.map(z => '<div><span>' + esc(z.n) + '</span><b>' + moneyC(z.rem) + '</b></div>').join('') + '</div></section>';
   h += '<div class="tiles t3">' + tile('Saved in goals', money(total), plural(info.length, 'goal')) + tile('Monthly plan', money(planM), 'across active goals') + tile('This month', money(thisM), nowP > EPS || !nxt ? 'of ' + money(nowP) + ' planned' : 'saving starts ' + fmtMs(nxt)) + '</div>';
   if (act.length) h += '<div class="glist">' + act.map(x => {
     const g = x.g, i = x.i;
