@@ -161,9 +161,64 @@ input::placeholder{color:var(--muted)}
 /* budget plan + trend */
 .capline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:2px;font-size:14px;color:var(--ink2)}
 .capline b{font:700 24px "Space Grotesk",sans-serif;color:var(--ink)}
+.capline small{display:block;font-size:12.5px;color:var(--muted)}
+.capsub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;font-size:13.5px;color:var(--ink2)}
+.capsub b{font:600 15px "Space Grotesk",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.back{display:inline-flex;align-items:center;gap:4px;margin:0 0 12px}.back svg{width:16px;height:16px}
+.rtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.rtab th{font:600 10.5px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 6px 8px}
+.rtab td{padding:8px 0 8px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.rtab th:first-child,.rtab td:first-child{text-align:left;padding-left:0;white-space:normal}
+.rtab td:first-child{color:var(--ink2)}
+.rtab tr.tot td{font-weight:700;border-top:1px solid var(--line2);color:var(--ink)}
+.rtab td.mut{color:var(--muted)}.rtab td.tb{color:var(--bad)}
+.rtab.sm{font-size:12.5px}.rtab.sm td{padding:7px 0 7px 6px}.rtab.sm th{padding-left:6px}
+.rnotes{margin-top:6px}.rnotes .note{margin:8px 0 0}
+.cbars{display:grid;gap:14px}.gprog{display:grid;gap:16px}
+.cbl{display:flex;align-items:baseline;gap:8px;font-size:14px}
+.cbl span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbl small{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.cbl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cbt{position:relative;height:12px;margin-top:6px}
+.cbt i{position:absolute;top:0;bottom:0;left:0;border-radius:0 4px 4px 0}.cbt i.sq{border-radius:0}
+.cbt .bud{background:var(--track)}.cbt .sp{background:var(--s3)}.cbt .ov{background:var(--bad)}
+.cbt .tk{width:2px;border-radius:0;background:var(--ink2);top:-3px;bottom:-3px}
+.cbt .pv{background:var(--s2);opacity:.45}.cbt .ad{background:var(--s2)}
+.clgd{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:12px}
+.clgd span{display:inline-flex;align-items:center;gap:6px}
+.clgd i{display:inline-block;width:14px;height:3px;border-radius:2px}.clgd i.sq{width:10px;height:10px;border-radius:3px}
+.clgd i.dash{height:2px;background:repeating-linear-gradient(90deg,var(--muted) 0 4px,transparent 4px 7px)}.clgd i.mk{height:2px;background:var(--ink)}
+.lcw,.ycw{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;margin-top:2px}
+.lcw svg,.ycw svg{display:block;width:100%;height:auto;overflow:visible}
+.c-gl{stroke:var(--line);stroke-width:1}.c-ax{fill:var(--muted);font:500 10.5px Inter,sans-serif}.c-vl{fill:var(--ink);font:600 12px Inter,sans-serif}
+.c-ln{fill:none;stroke:var(--s3);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.c-pc{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3}
+.c-dot{fill:var(--s3);stroke:var(--surf);stroke-width:2}.c-xh{stroke:var(--line2);stroke-width:1;display:none}.lcw.on .c-xh{display:block}
+.c-thm{stroke:var(--ink);stroke-width:2;stroke-linecap:round}.c-thr{stroke:var(--surf);stroke-width:5;stroke-linecap:round}
+.c-hl{fill:var(--hover);display:none}.ycw.on .c-hl{display:block}
+.ctip{position:absolute;top:-6px;left:0;display:none;pointer-events:none;background:var(--surf);border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font-size:12.5px;line-height:1.4;color:var(--ink2);box-shadow:var(--shadow);white-space:nowrap;z-index:3}
+.on>.ctip{display:block}.ctip b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--ink)}.ctip span{display:block}
+.rdet{margin-top:12px}.rdet summary{cursor:pointer;color:var(--accent);font:600 13.5px Inter,sans-serif;list-style:none;display:inline-block}.rdet summary::-webkit-details-marker{display:none}.rdet[open] summary{margin-bottom:6px}
+@media print{
+  :root,:root[data-mode]{--bg:#fff;--card:#fff;--card2:#f6f8fc;--surf:#fff;--line:#dfe5ee;--line2:#c9d3e1;--ink:#0b1324;--ink2:#46536a;--muted:#5f6b80;--track:#e2e8f1;--s1:#2a78d6;--s2:#0f9d6c;--s3:#e0612b;--s4:#6a4ce2;--bad:#c81e1e;--good:#047857;--warn:#a15c07;--accent:#2563eb;--accent2:#0891b2;--hover:rgba(37,99,235,.05);--shadow:none;--grid:transparent;--glow1:transparent;--glow2:transparent}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff!important}body::before,body::after{display:none!important}
+  header.top,#nav,.tabbar,.fab,#banner,.toast,.panel,.scrim,.noprint{display:none!important}
+  main.wrap{padding:0!important;max-width:none!important}
+  .card,.tile{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#fff!important}
+  .card{padding:12px 16px;margin-bottom:10px}
+  h2.sect{margin:14px 0 6px;break-after:avoid}
+  .cbars{gap:8px}.cbt{height:10px;margin-top:4px}
+  .lcw svg,.ycw svg{width:auto;max-width:100%;max-height:250px;margin:0 auto}
+  .cbr,.lcw,.ycw,.rtab tr,.tiles,.gprog>div,.row,.nb{break-inside:avoid}
+  .rdet{display:none}
+}
 .stackbar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:12px 0}
 .stackbar i{display:block;height:100%}
-.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s0{background:var(--track)}
+.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s0{background:var(--track)}.s4{background:var(--s4)}
+:root{--s4:#9887ef;--surf:#0d1321}
+:root[data-mode=light]{--s4:#6a4ce2;--surf:#fff}
+@media (prefers-color-scheme:light){:root[data-mode=auto]{--s4:#6a4ce2;--surf:#fff}}
 .ovr .row{padding:12px 0}
 .ovr .sw{flex:none;width:12px;height:12px}
 .chev{display:grid;place-items:center;color:var(--muted);margin-left:-4px}
@@ -374,7 +429,9 @@ const I = {
   right: '<path d="m9 18 6-6-6-6"/>',
   cal: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  bill: '<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>'
+  bill: '<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  chart: '<path d="M4 4v16h16"/><path d="M8.5 16v-4M12.5 16V8M16.5 16v-6"/>',
+  doc: '<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>'
 };
 const ico = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || '') + '</svg>';
 const ST_ICON = { good: 'check', warn: 'up', bad: 'alert', acc: 'dot', '': 'clock' };
@@ -396,6 +453,14 @@ const EVERY = [[1, 'Monthly'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6,
 const everyOf = c => { const e = +(c && c.every); return c && c.k === 'bill' && [2, 3, 6, 12].includes(e) ? e : 1; };
 const everyLabel = e => (EVERY.find(x => x[0] === e) || EVERY[0])[1];
 const everyOpts = sel => EVERY.map(([v, l]) => '<option value="' + v + '"' + (+sel === v ? ' selected' : '') + '>' + l + '</option>').join('');
+function checksNote() {
+  const p = payS(), st = PAYSTEP[p.f]; if (!st) return '';
+  if (!isDate(p.d) || !isYM(p.by)) return 'Add your next payday to plan each month on the paychecks it actually gets.';
+  const cur = ymOf(T), from = p.by > cur ? p.by : cur, n = st === 14 ? 3 : 5, ex = [];
+  for (let i = 0; i < 12; i++) { const m = addM(from, i); if (paydays(m).length >= n) ex.push(m); }
+  const one = ex.length && ex.every(m => m.slice(0, 4) === ex[0].slice(0, 4)), names = one ? andList(ex.map(m => MON[+m.slice(5) - 1])) + ' ' + ex[0].slice(0, 4) : andList(ex.map(fmtMs));
+  return (p.by > cur ? 'From ' + fmtM(p.by) + ', each' : 'Each') + ' month is planned on the paychecks it gets.' + (ex.length ? ' ' + n + '-paycheck months: ' + names + '. The extra is held for months with ' + (n - 1) + '.' : '');
+}
 const payEst = (f, a) => { const v = parseAmt(a); return v > 0 ? 'About <b>' + money(v * payMult(f)) + '</b> a month.' : 'Enter one paycheck to see your monthly take-home.'; };
 
 // ---------- data access ----------
@@ -419,7 +484,20 @@ function billCharge(c, m) {
   for (let i = 1; i < e; i++) { const mm = addM(m, -i); if (mm >= sm && active(c, mm)) k++; }
   return amt - share * k;
 }
-const incomeOf = m => hv(D.settings && D.settings.inc, m);
+// Take-home for a month. With weekly or every-2-weeks pay and a known payday, months from pay.by on
+// are planned on the paychecks that land in them; earlier months use the monthly average.
+const PAYSTEP = { weekly: 7, biweekly: 14 };
+const payS = () => obj(D.settings && D.settings.pay);
+const byChecks = m => { const p = payS(); return !!(PAYSTEP[p.f] && isDate(p.d) && isYM(p.by) && m >= p.by); };
+function paydays(m) {
+  const p = payS(), st = PAYSTEP[p.f], out = []; if (!st || !isDate(p.d)) return out;
+  let d = addDays(p.d, Math.ceil(dayDiff(p.d, m + '-01') / st) * st);
+  while (ymOf(d) === m) { out.push(d); d = addDays(d, st); }
+  return out;
+}
+const checkAmt = m => r2(hv(D.settings && D.settings.inc, m) / payMult(payS().f));
+const incomeOf = m => byChecks(m) ? r2(paydays(m).length * checkAmt(m)) : hv(D.settings && D.settings.inc, m);
+const nextPayday = () => { const p = payS(), st = PAYSTEP[p.f]; return st && isDate(p.d) ? addDays(p.d, Math.ceil(dayDiff(p.d, T) / st) * st) : ''; };
 const isBill = id => { const c = D.cats[id]; return !!(c && c.k === 'bill'); };
 const funds = () => Object.entries(obj(D.settings && D.settings.fd)).map(([id, f]) => Object.assign({ id }, f)).sort((a, b) => (a.o || 0) - (b.o || 0));
 const fundById = id => (id && funds().find(f => f.id === id)) || null;
@@ -465,6 +543,28 @@ function plan(m) {
   const inc = incomeOf(m);
   return (MEMO[key] = { inc, bills, flex, save, later, charge: bills, catchUp, free: inc - bills - flex - save });
 }
+// Money from extra paychecks, held to cover months with fewer: what's held at the end of month m.
+// Each month adds its paychecks minus its plan; moving more into goals than planned uses some of it.
+function heldAfter(m) {
+  const p = payS(); if (!byChecks(m)) return 0;
+  const key = 'h' + m; if (MEMO[key] != null) return MEMO[key];
+  const q = plan(m), extra = Math.max(0, agg(m).save - q.save), prev = m > p.by ? heldAfter(addM(m, -1)) : 0;
+  return (MEMO[key] = r2(prev + q.inc - q.bills - q.save - q.flex - extra));
+}
+// Rollover: from pay.ro on, each everyday category's leftover (or overspending) carries into the next month.
+const roStart = () => { const r = payS().ro; return isYM(r) ? r : null; };
+function carryIn(c, m) {
+  const r = roStart(); if (!r || m <= r || c.k === 'bill') return 0;
+  const key = 'ci' + c.id + '|' + m; if (MEMO[key] != null) return MEMO[key];
+  const pm = addM(m, -1);
+  return (MEMO[key] = r2(budgetOf(c, pm) + carryIn(c, pm) - (agg(pm).by[c.id] || 0)));
+}
+function flexRows(m) {
+  const key = 'fr' + m; if (MEMO[key]) return MEMO[key];
+  const a = agg(m);
+  return (MEMO[key] = cats().filter(c => c.k !== 'bill' && (active(c, m) || a.by[c.id])).sort(byO).map(c => { const b = budgetOf(c, m), ci = carryIn(c, m); return { c, b, ci, av: r2(b + ci), s: a.by[c.id] || 0 }; }));
+}
+const flexAvail = m => r2(sum(flexRows(m).map(r => r.av)));
 function catchNote(p, m) {
   const tag = x => esc(x.c.n) + ' (' + money(x.amt) + (x.due ? ', ' + fmtD(x.due) : '') + ')';
   const none = p.catchUp.filter(x => x.aside <= 1).map(tag), part = p.catchUp.filter(x => x.aside > 1);
@@ -516,6 +616,7 @@ const paceFrac = m => { const cur = ymOf(T); return m < cur ? 1 : m > cur ? 0 : 
 function catStatus(spent, budget, m) {
   const cur = ymOf(T);
   if (m > cur) return { k: '', t: 'Planned', i: 'cal' };
+  if (budget < -EPS) return { k: 'bad', t: 'Over budget' };
   if (budget <= EPS) return spent > EPS ? { k: 'bad', t: 'No budget' } : { k: '', t: 'Nothing yet', i: 'dot' };
   const u = spent / budget, f = paceFrac(m);
   if (u > 1 + 1e-9) return { k: 'bad', t: 'Over budget' };
@@ -607,10 +708,11 @@ function meter(v, max, mark, label) {
 function monthNav(act, m, min, max) {
   return '<div class="mnav"><button class="iconbtn" type="button" data-act="' + act + '" data-d="-1" aria-label="Previous month"' + (m <= min ? ' disabled' : '') + '>' + ico('left') + '</button><b>' + fmtM(m) + '</b><button class="iconbtn" type="button" data-act="' + act + '" data-d="1" aria-label="Next month"' + (m >= max ? ' disabled' : '') + '>' + ico('right') + '</button>' + (m !== ymOf(T) ? '<button class="link" type="button" data-act="' + act + '" data-d="0">Back to this month</button>' : '') + '</div>';
 }
-function capBar(p) {
-  const free = p.inc - p.bills - p.save - p.flex, tot = Math.max(p.inc, p.bills + p.save + p.flex) || 1;
+function capBar(p, o) {
+  o = o || {};
+  const src = p.inc + (o.draw || 0), free = src - p.bills - p.save - p.flex, tot = Math.max(src, p.bills + p.save + p.flex) || 1;
   const seg = (v, c) => v > EPS ? '<i class="' + c + '" style="width:' + (v / tot * 100).toFixed(2) + '%"></i>' : '';
-  return '<div class="stackbar" role="img" aria-label="Bills ' + money(p.bills) + ', savings ' + money(p.save) + ', everyday spending ' + money(p.flex) + ', unassigned ' + money(free) + '">' + seg(p.bills, 's1') + seg(p.save, 's2') + seg(p.flex, 's3') + seg(free, 's0') + '</div>';
+  return '<div class="stackbar" role="img" aria-label="Bills ' + money(p.bills) + ', savings ' + money(p.save) + ', everyday spending ' + money(p.flex) + ', ' + (o.held ? 'held for short months ' : 'unassigned ') + money(free) + '">' + seg(p.bills, 's1') + seg(p.save, 's2') + seg(p.flex, 's3') + seg(free, o.held ? 's4' : 's0') + '</div>';
 }
 function capRows(p) {
   const free = p.inc - p.bills - p.save - p.flex, pc = v => p.inc > EPS ? pct(Math.abs(v) / p.inc) : '';
@@ -678,34 +780,39 @@ const ovRow = (to, sw, t, d, v) => '<div class="row' + (to ? '' : ' static') + '
 
 function pOverview() {
   const cur = ymOf(T), m = viewM(), p = plan(m), a = agg(m), bt = billTotals(m), bn = billNeeds(m), isCur = m === cur, ahead = m > cur;
-  const free = p.inc - p.bills - p.save - p.flex, setup = setupDate();
+  const setup = setupDate(), hp = byChecks(m), need = p.bills + p.save + p.flex, prevH = hp && m > payS().by ? heldAfter(addM(m, -1)) : 0;
+  const draw = hp && p.inc < need - EPS ? Math.min(need - p.inc, Math.max(0, prevH)) : 0, free = r2(p.inc + draw - need);
   let h = installCard() + head(isCur ? DOWL[pd(T).getDay()] + ', ' + fmtD(T) : ahead ? 'Planned' : 'Looking back', 'Overview') + monthNav('vm', m, earliestMonth(), addM(cur, 1));
   if (!S.demo && isCur && ymOf(setup) === m && pd(setup).getDate() > 3 && dayDiff(setup, T) < 10) h += '<section class="card callout"><p>Started mid-month? Log what you already spent in ' + monName(m) + ' so these numbers are right.</p><div class="btnrow"><button class="btn sm" type="button" data-act="add">Log spending</button></div></section>';
+  if (isCur && !S.demo) h += repCallout();
   const billD = !bn.due ? 'Nothing due' : !bn.open ? 'All paid' : bn.late ? '<span class="tb">' + plural(bn.late, 'bill') + ' overdue</span>' : bn.confirm ? plural(bn.confirm, 'autopay') + ' to confirm' : bn.soon ? plural(bn.soon, 'bill') + ' due this week' : moneyC(bt.paid) + ' paid · ' + bn.open + ' to go';
   const sv = isCur ? savDue(m) : null;
   const svD = sv && sv.date <= T ? '<span class="tw">Savings day: ' + plural(sv.list.length, 'transfer') + ' to make</span>' : sv ? 'Savings day ' + fmtD(sv.date) : p.save > EPS ? (a.save >= p.save - EPS ? 'All moved' : moneyC(a.save) + ' moved so far') : 'Nothing planned this month';
-  const left = p.flex - a.flex, dl = daysIn(m) - pd(T).getDate() + 1;
-  const flexD = p.flex <= EPS ? 'No budgets set' : ahead ? 'Planned' : left < -EPS ? '<span class="tb">' + money(-left) + ' over</span> · ' + money(a.flex) + ' spent' : money(left) + ' left' + (isCur ? ' · ' + money(left / dl) + ' a day' : '');
-  const freeD = p.inc <= EPS ? 'Add your take-home pay in Settings' : free < -EPS ? '<span class="tb">Planned more than you take home</span>' : free >= 1 ? 'Not given a job yet' : 'Every dollar has a job';
-  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + '</span><b>' + money(p.inc) + '</b></div>' + capBar(p)
+  const fav = flexAvail(m), left = fav - a.flex, dl = daysIn(m) - pd(T).getDate() + 1;
+  const flexD = p.flex <= EPS && fav <= EPS ? 'No budgets set' : ahead ? 'Planned' : left < -EPS ? '<span class="tb">' + money(-left) + ' over</span> · ' + money(a.flex) + ' spent' : money(left) + ' left' + (isCur ? ' · ' + money(left / dl) + ' a day' : '');
+  const freeD = p.inc <= EPS ? 'Add your take-home pay in Settings' : free < -EPS ? '<span class="tb">' + (hp ? (prevH > EPS ? 'Held paychecks ran out' : 'More than this month’s paychecks') : 'Planned more than you take home') + '</span>'
+    : hp && free >= 1 ? (heldAfter(m) > free + 1 ? money(heldAfter(m)) + ' held in all' : 'For months with fewer paychecks') : free >= 1 ? 'Not given a job yet' : 'Every dollar has a job';
+  h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + (hp ? '<small>' + plural(paydays(m).length, 'paycheck') + '</small>' : '') + '</span><b>' + money(p.inc) + '</b></div>'
+    + (draw > EPS ? '<div class="capsub"><span>From held paychecks · ' + money(Math.max(0, prevH - draw)) + ' left</span><b>+' + money(draw) + '</b></div>' : '') + capBar(p, { draw, held: hp })
     + '<div class="rows ovr">' + ovRow('bills', 's1', 'Bills', billD, money(p.bills)) + ovRow('savings', 's2', 'Savings goals', svD, money(p.save)) + ovRow('spending', 's3', 'Everyday spending', flexD, money(p.flex))
-    + ovRow(free < -EPS ? 'spending' : null, 's0', free < -EPS ? 'Over plan' : 'Unassigned', freeD, money(free)) + '</div></section>';
-  return h;
+    + ovRow(free < -EPS ? 'spending' : null, hp && free >= 1 ? 's4' : 's0', free < -EPS ? 'Over plan' : hp && free >= 1 ? 'Held for short months' : 'Unassigned', freeD, money(free)) + '</div></section>';
+  return h + repRows(m);
 }
 
 function pSpending() {
   const cur = ymOf(T), m = viewM(), p = plan(m), a = agg(m), f = paceFrac(m), isCur = m === cur;
-  const left = p.flex - a.flex, dl = daysIn(m) - pd(T).getDate() + 1, under = p.flex * f - a.flex;
-  const st = p.flex <= EPS ? { k: '', t: 'No budgets yet', i: 'dot' } : m > cur ? { k: '', t: 'Planned', i: 'cal' } : left < -EPS ? { k: 'bad', t: money(-left) + ' over' } : !isCur ? { k: 'good', t: 'Under budget' } : under >= 0 ? { k: 'good', t: money(under) + ' under pace' } : { k: 'warn', t: money(-under) + ' over pace' };
+  const rws = flexRows(m), av = flexAvail(m), carry = r2(av - p.flex), left = av - a.flex, dl = daysIn(m) - pd(T).getDate() + 1, under = av * f - a.flex;
+  const st = p.flex <= EPS && av <= EPS ? { k: '', t: 'No budgets yet', i: 'dot' } : m > cur ? { k: '', t: 'Planned', i: 'cal' } : left < -EPS ? { k: 'bad', t: money(-left) + ' over' } : !isCur ? { k: 'good', t: 'Under budget' } : under >= 0 ? { k: 'good', t: money(under) + ' under pace' } : { k: 'warn', t: money(-under) + ' over pace' };
   let h = head('Everyday', 'Spending') + monthNav('vm', m, earliestMonth(), addM(cur, 1)) + '<div class="cols"><div>';
   h += '<section class="card"><div class="hrow"><span class="k">Left to spend</span>' + pill(st) + '</div><div class="big' + (left < -EPS ? ' neg' : '') + '">' + money(left) + '</div>'
-    + '<p class="sub2">' + (p.flex > EPS ? money(a.flex) + ' spent of ' + money(p.flex) + (isCur && left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') : 'Give your categories a budget below.') + '</p>'
-    + (p.flex > EPS ? meter(a.flex, p.flex, isCur ? f : null, money(a.flex) + ' spent of ' + money(p.flex)) + (isCur ? '<div class="mrow"><span></span><span>The line marks today</span></div>' : '') : '') + '</section>';
-  const rows = cats().filter(c => c.k !== 'bill' && (active(c, m) || a.by[c.id])).sort(byO).map(c => ({ c, b: budgetOf(c, m), s: a.by[c.id] || 0 }));
-  h += sect('Categories', '<span class="k">' + money(a.flex) + ' of ' + money(p.flex) + '</span>');
+    + '<p class="sub2">' + (p.flex > EPS || av > EPS ? money(a.flex) + ' spent of ' + money(av) + (isCur && left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') : 'Give your categories a budget below.') + '</p>'
+    + (p.flex > EPS || av > EPS ? meter(a.flex, av, isCur ? f : null, money(a.flex) + ' spent of ' + money(av)) + (isCur ? '<div class="mrow"><span></span><span>The line marks today</span></div>' : '') : '')
+    + (Math.abs(carry) >= 1 ? '<p class="note">' + (carry > 0 ? 'Includes ' + money(carry) + ' left over from ' + monName(addM(m, -1)) : money(-carry) + ' less, from going over in ' + monName(addM(m, -1))) + '.</p>' : '') + '</section>';
+  const rows = rws.map(r => ({ c: r.c, b: r.av, s: r.s, ci: r.ci }));
+  h += sect('Categories', '<span class="k">' + money(a.flex) + ' of ' + money(av) + '</span>');
   h += '<section class="card"><div class="rows cats">' + rows.map(r => {
     const s2 = catStatus(r.s, r.b, m), l2 = r.b - r.s;
-    return '<div class="row" data-act="cat" data-id="' + esc(r.c.id) + '">' + chipI(r.c.n) + '<div class="main"><div class="t">' + esc(r.c.n) + '</div>' + meter(r.s, r.b, isCur ? f : null) + '<div class="d">' + moneyC(r.s) + ' of ' + money(r.b) + '</div></div><div class="end"><div class="amt' + (l2 < -EPS ? ' tb' : '') + '">' + (l2 < -EPS ? money(-l2) + ' over' : money(l2) + ' left') + '</div>' + pill(s2) + '</div></div>';
+    return '<div class="row" data-act="cat" data-id="' + esc(r.c.id) + '">' + chipI(r.c.n) + '<div class="main"><div class="t">' + esc(r.c.n) + '</div>' + meter(r.s, r.b, isCur ? f : null) + '<div class="d">' + moneyC(r.s) + ' of ' + money(r.b) + (Math.abs(r.ci) >= 0.5 ? ' · ' + (r.ci > 0 ? '+' : '−') + money(Math.abs(r.ci)) + ' from ' + MON[+addM(m, -1).slice(5) - 1] : '') + '</div></div><div class="end"><div class="amt' + (l2 < -EPS ? ' tb' : '') + '">' + (l2 < -EPS ? money(-l2) + ' over' : money(l2) + ' left') + '</div>' + pill(s2) + '</div></div>';
   }).join('') + (a.by._ ? '<div class="row static">' + chipI('?') + '<div class="main"><div class="t">Uncategorized</div><div class="d">From deleted categories</div></div><div class="end"><div class="amt">' + moneyC(a.by._) + '</div></div></div>' : '') + (rows.length || a.by._ ? '' : '<p class="empty">No everyday categories yet.</p>') + '</div>'
     + '<button class="btn sm add" type="button" data-act="cat-new" data-k="flex">' + ico('plus') + 'Category</button></section>';
   h += '</div><div>';
@@ -723,6 +830,235 @@ function fundRow(f) {
   const d = nx ? 'Next: ' + (one ? '' : esc(nx.c.n) + ' ') + money(nx.a) + ' on ' + fmtD(nx.d) : 'No payment coming up';
   return '<div class="row" data-act="fund" data-id="' + esc(f.id) + '"><span class="ic sav" aria-hidden="true">' + ico('goal') + '</span><div class="main"><div class="t">' + esc(f.n) + '</div>' + (one ? meter(Math.max(0, bal), nx.a) : '') + '<div class="d">' + d + (r > 0.5 ? ' · ' + moneyC(r) + ' to move this month' : '') + '</div></div><div class="end"><div class="amt">' + moneyC(bal) + '</div><div class="d">saved</div></div></div>';
 }
+// ---------- reports ----------
+// Which month and year the reports show: what was picked, else the month (or year) just finished
+// during its first week, else the current one.
+function repMonth() {
+  const cur = ymOf(T), min = earliestMonth();
+  if (S.rm && S.rm >= min && S.rm <= cur) return S.rm;
+  const prev = addM(cur, -1);
+  return pd(T).getDate() <= 7 && prev >= min ? prev : cur;
+}
+function repYear() {
+  const yc = +T.slice(0, 4), y0 = +earliestMonth().slice(0, 4);
+  if (S.ry && S.ry >= y0 && S.ry <= yc) return S.ry;
+  return T.slice(5, 10) <= '01-07' && yc - 1 >= y0 ? yc - 1 : yc;
+}
+// What actually happened to the money in a month. Bills paid from bill savings (or before the bill's
+// plan started, like December's car insurance) didn't come out of this month's pay, so they're left out.
+function recap(m) {
+  const key = 'rc' + m; if (MEMO[key]) return MEMO[key];
+  const q = plan(m), a = agg(m), outside = []; let bills = 0;
+  for (const c of cats()) {
+    if (c.k !== 'bill') continue;
+    const v = a.by[c.id] || 0; if (v <= EPS) continue;
+    const f = fundOf(c.id), dd = isDueMonth(c, m) ? dueDate(c, m) : null;
+    if ((f && m >= ymOf(f.s) && !(dd && dd < f.s)) || !active(c, m)) outside.push({ c, v }); else bills += v;
+  }
+  // this month so far: count only the paychecks that have come in
+  const pds = byChecks(m) ? paydays(m) : [], got = m === ymOf(T) ? pds.filter(d => d <= T).length : pds.length;
+  const r = { m, inc: pds.length && got < pds.length ? r2(got * checkAmt(m)) : q.inc, bills: r2(bills), goals: r2(a.save), funds: r2(a.fund), flex: r2(a.flex), outside, checks: pds.length, got };
+  r.left = r2(r.inc - r.bills - r.goals - r.funds - r.flex);
+  return (MEMO[key] = r);
+}
+function yScale(v) {
+  const st = [50, 100, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000].find(s => v / s <= 4) || 250000;
+  const top = Math.max(st, Math.ceil(v / st - 1e-9) * st), ticks = [];
+  for (let t = 0; t <= top + 1e-9; t += st) ticks.push(t);
+  return { top, ticks };
+}
+const f1 = n => (Math.round(n * 10) / 10).toString();
+const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const repSeg = k => '<div class="seg noprint" style="margin:0 0 12px">' + [['m', 'Month'], ['y', 'Year']].map(([v, l]) => '<button type="button" data-act="rep-k" data-v="' + v + '" class="' + (k === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+const repTools = () => '<div class="btnrow noprint"><button class="btn sm" type="button" data-act="print">' + ico('doc') + 'Save as PDF</button></div>';
+const yearNav = (y, y0, yc) => '<div class="mnav"><button class="iconbtn" type="button" data-act="rep-y" data-d="-1" aria-label="Previous year"' + (y <= y0 ? ' disabled' : '') + '>' + ico('left') + '</button><b>' + y + '</b><button class="iconbtn" type="button" data-act="rep-y" data-d="1" aria-label="Next year"' + (y >= yc ? ' disabled' : '') + '>' + ico('right') + '</button></div>';
+
+function pReport() {
+  const k = S.rk === 'y' ? 'y' : 'm';
+  return '<button class="link back noprint" type="button" data-act="nav" data-p="overview">' + ico('left') + 'Overview</button>' + (k === 'y' ? yearReport() : monthReport());
+}
+
+function monthReport() {
+  const cur = ymOf(T), min = earliestMonth(), m = repMonth(), isCur = m === cur, pm = addM(m, -1);
+  const r = recap(m), pr = pm >= min ? recap(pm) : null, mi = +m.slice(5) - 1;
+  let h = head(isCur ? 'Report · so far' : 'Monthly report', fmtM(m)) + repSeg('m') + '<div class="noprint">' + monthNav('rep-m', m, min, cur) + '</div>';
+  const tr = (l, k) => '<tr><td>' + l + '</td><td>' + money(r[k]) + '</td>' + (pr ? '<td class="mut">' + money(pr[k]) + '</td>' : '') + '</tr>';
+  h += sect('Money recap') + '<section class="card nb"><table class="rtab"><thead><tr><th><span class="sr">Item</span></th><th>' + MON[mi] + '</th>' + (pr ? '<th>' + MON[+pm.slice(5) - 1] + '</th>' : '') + '</tr></thead><tbody>'
+    + tr('Take-home pay', 'inc') + tr('Bills', 'bills') + tr('Into savings goals', 'goals') + tr('Into bill savings', 'funds') + tr('Everyday spending', 'flex')
+    + '<tr class="tot"><td>Left over</td><td class="' + (r.left < -0.5 ? 'tb' : '') + '">' + money(r.left) + '</td>' + (pr ? '<td class="' + (pr.left < -0.5 ? 'tb' : 'mut') + '">' + money(pr.left) + '</td>' : '') + '</tr></tbody></table>'
+    + recapNotes(r, pr, isCur) + '</section>';
+  h += sect('Spending by category') + catChart(m);
+  h += sect('Spending through the month') + '<section class="card">' + monthLine(m, isCur) + '</section>';
+  return h + repTools();
+}
+function recapNotes(r, pr, isCur) {
+  const n = [], mn = monName(r.m);
+  if (isCur) n.push('So far, through ' + fmtD(T) + '. Bills still to pay this month aren’t in yet.');
+  if (r.checks) n.push((isCur ? mn + ' has ' + plural(r.checks, 'paycheck') + (r.got < r.checks ? ', ' + r.got + ' in so far' : '') : mn + ' had ' + plural(r.checks, 'paycheck')) + '.' + (byChecks(r.m) ? ' Held for months with fewer paychecks' + (isCur ? ' after ' + mn : '') + ': ' + money(Math.max(0, heldAfter(r.m))) + (isCur ? ', if ' + mn + ' goes to plan' : '') + '.' : ''));
+  if (r.left < -0.5 && !isCur) n.push(money(-r.left) + ' more went out than came in.');
+  if (r.outside.length) n.push(andList(r.outside.map(x => esc(x.c.n) + ' (' + moneyC(x.v) + ')')) + (r.outside.length > 1 ? ' were' : ' was') + ' paid from savings, so ' + (r.outside.length > 1 ? 'they aren’t' : 'it isn’t') + ' counted here.');
+  if (pr && !isCur && Math.abs(r.flex - pr.flex) >= 1) n.push('Everyday spending was ' + money(Math.abs(r.flex - pr.flex)) + (r.flex > pr.flex ? ' more' : ' less') + ' than in ' + monName(pr.m) + '.');
+  return n.length ? '<div class="rnotes">' + n.map(x => '<p class="note">' + x + '</p>').join('') + '</div>' : '';
+}
+
+// Each everyday category: spent against its budget (rollover included), on one shared scale.
+function catChart(m) {
+  const a = agg(m), rows = flexRows(m).filter(x => x.s > EPS || Math.abs(x.av) > EPS).map(x => ({ n: x.c.n, s: x.s, av: x.av, ci: x.ci }));
+  if (a.by._ > EPS) rows.push({ n: 'Uncategorized', s: a.by._, av: 0, ci: 0 });
+  if (!rows.length) return '<section class="card"><p class="empty">No everyday spending or budgets this month.</p></section>';
+  rows.sort((x, y) => y.s - x.s || y.av - x.av);
+  const mx = Math.max(1, ...rows.map(x => Math.max(x.s, x.av))), W = v => (Math.max(0, v) / mx * 100).toFixed(2) + '%';
+  const tot = sum(rows.map(x => x.s)), av = sum(rows.map(x => x.av)), pm = MON[+addM(m, -1).slice(5) - 1];
+  return '<section class="card"><p class="sub2" style="margin:0 0 14px">' + money(tot) + ' spent of ' + money(av) + ' budgeted</p><div class="cbars">' + rows.map(x => {
+    const b = Math.max(0, x.av), inb = Math.min(x.s, b), ov = r2(x.s - b), bad = ov > EPS;
+    const lab = x.av < -EPS ? money(-x.av) + ' over from ' + pm : x.av > EPS ? 'of ' + money(x.av) : 'no budget';
+    const tl = x.n + ': ' + moneyC(x.s) + ' spent' + (x.av > EPS ? ' of ' + money(x.av) : '') + (Math.abs(x.ci) >= 0.5 ? ' (' + (x.ci > 0 ? '+' : '−') + money(Math.abs(x.ci)) + ' rolled over from ' + pm + ')' : '') + (bad ? ', ' + money(ov) + ' over' : '');
+    return '<div class="cbr" title="' + esc(tl) + '"><div class="cbl"><span>' + esc(x.n) + '</span><small>' + lab + '</small><b class="' + (bad ? 'tb' : '') + '">' + moneyC(x.s) + '</b></div><div class="cbt" role="img" aria-label="' + esc(tl) + '">'
+      + (b > EPS ? '<i class="bud" style="width:' + W(b) + '"></i>' : '')
+      + (inb > EPS ? '<i class="sp' + (bad && b > EPS ? ' sq' : '') + '" style="width:' + W(inb) + '"></i>' : '')
+      + (bad ? '<i class="ov" style="left:' + (b > EPS ? 'calc(' + W(b) + ' + 2px)' : '0') + ';width:' + (b > EPS ? 'calc(' + W(ov) + ' - 2px)' : W(ov)) + '"></i>' : '')
+      + (b > EPS ? '<i class="tk" style="left:calc(' + W(b) + ' - 1px)"></i>' : '') + '</div></div>';
+  }).join('') + '</div><div class="clgd"><span><i class="sq" style="background:var(--s3)"></i>Spent</span><span><i class="sq" style="background:var(--bad)"></i>Over budget</span><span><i class="sq" style="background:var(--track)"></i>Budget</span></div></section>';
+}
+
+// Running total of everyday spending through the month, against a straight line to the budget.
+function monthLine(m, isCur) {
+  const N = daysIn(m), last = isCur ? pd(T).getDate() : N, day = Array(N + 1).fill(0), mi = +m.slice(5) - 1;
+  for (const t of txOf(m)) if (t.t === 'x' && !isBill(t.c)) { const d = +t.d.slice(8, 10); if (d >= 1 && d <= N) day[d] += t.a; }
+  const cum = [0]; for (let d = 1; d <= last; d++) cum.push(r2(cum[d - 1] + day[d]));
+  const av = Math.max(0, flexAvail(m)), W = 340, H = 190, L = 46, R = 12, Tp = 12, B = 24, iw = W - L - R, ih = H - Tp - B;
+  const ys = yScale(Math.max(av, cum[last], 1)), X = d => L + d / N * iw, Y = v => Tp + ih - Math.max(0, v) / ys.top * ih;
+  let s = '';
+  for (const t of ys.ticks) s += '<line class="c-gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + f1(Y(t)) + '" y2="' + f1(Y(t)) + '"/><text class="c-ax" x="' + (L - 6) + '" y="' + f1(Y(t) + 3.5) + '" text-anchor="end">' + money(t) + '</text>';
+  for (const d of [1, 8, 15, 22, N]) s += '<text class="c-ax" x="' + f1(X(d)) + '" y="' + (H - 6) + '" text-anchor="middle">' + (d === 1 ? MON[mi] + ' 1' : d) + '</text>';
+  if (av > EPS) s += '<line class="c-pc" x1="' + L + '" y1="' + f1(Y(0)) + '" x2="' + f1(X(N)) + '" y2="' + f1(Y(av)) + '"/>';
+  s += '<polyline class="c-ln" points="' + cum.map((v, d) => f1(X(d)) + ',' + f1(Y(v))).join(' ') + '"/>';
+  const ex = X(last), ey = Y(cum[last]), right = ex > W - R - 70;
+  s += '<circle class="c-dot" cx="' + f1(ex) + '" cy="' + f1(ey) + '" r="4.5"/><text class="c-vl" x="' + f1(right ? ex - 9 : ex + 9) + '" y="' + f1(Math.max(Tp + 9, ey - 9)) + '" text-anchor="' + (right ? 'end' : 'start') + '">' + money(cum[last]) + '</text>';
+  s += '<line class="c-xh" x1="0" x2="0" y1="' + Tp + '" y2="' + (Tp + ih) + '"/>';
+  const lab = 'Everyday spending through ' + fmtM(m) + ': ' + money(cum[last]) + ' spent' + (av > EPS ? ', against a ' + money(av) + ' budget' : '');
+  const pts = [7, 14, 21, 28].filter(d => d < last).concat([last]);
+  return '<div class="lcw" data-cum="' + cum.join(',') + '" data-av="' + r2(av) + '" data-n="' + N + '" data-mi="' + mi + '" data-geo="' + [W, L, iw].join(',') + '"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(lab) + '">' + s + '</svg><div class="ctip" aria-hidden="true"></div></div>'
+    + '<div class="clgd"><span><i style="background:var(--s3)"></i>Spent, ' + money(cum[last]) + (isCur ? ' so far' : '') + '</span>' + (av > EPS ? '<span><i class="dash"></i>Budget pace, to ' + money(av) + '</span>' : '') + '</div>'
+    + '<details class="rdet"><summary>Show as a table</summary><table class="rtab"><thead><tr><th>By</th><th>Spent</th><th>Pace</th></tr></thead><tbody>' + pts.map(d => '<tr><td>' + MON[mi] + ' ' + d + '</td><td>' + money(cum[d]) + '</td><td class="mut">' + money(av * d / N) + '</td></tr>').join('') + '</tbody></table></details>';
+}
+
+function yearReport() {
+  const cur = ymOf(T), min = earliestMonth(), y = repYear(), y0 = +min.slice(0, 4), yc = +cur.slice(0, 4), isCurY = y === yc;
+  const ms = Array.from({ length: 12 }, (_, i) => y + '-' + pad(i + 1)), rs = ms.map(m => m >= min && m <= cur ? recap(m) : null), got = rs.filter(Boolean);
+  let h = head(isCurY ? 'Year so far' : 'Year in review', String(y)) + repSeg('y') + '<div class="noprint">' + yearNav(y, y0, yc) + '</div>';
+  if (!got.length) return h + '<section class="card"><p class="empty">Nothing logged in ' + y + ' yet.</p></section>';
+  const tot = k => r2(sum(got.map(x => x[k]))), left = tot('left');
+  h += '<div class="tiles">' + tile('Take-home', money(tot('inc')), plural(got.length, 'month')) + tile('Spent', money(tot('bills') + tot('flex')), 'Bills and everyday')
+    + tile('Saved', money(tot('goals') + tot('funds')), 'Goals and bill savings') + tile('Left over', '<span class="' + (left < -0.5 ? 'tb' : '') + '">' + money(left) + '</span>', left < -0.5 ? 'More out than in' : 'Not spent or saved') + '</div>';
+  h += sect('Month by month') + '<section class="card">' + yearChart(ms, rs) + yearTable(rs) + '</section>';
+  h += sect('Savings progress') + savProgress(y);
+  return h + repTools();
+}
+// Stacked columns: bills, savings and everyday spending each month, with take-home marked on top.
+function yearChart(ms, rs) {
+  const W = 340, H = 200, L = 46, R = 4, Tp = 10, B = 22, iw = W - L - R, ih = H - Tp - B, sl = iw / 12, bw = Math.min(18, sl - 8);
+  const vs = rs.map(r => r ? [r.bills, r2(r.goals + r.funds), r.flex] : null);
+  const ys = yScale(Math.max(1, ...rs.map((r, i) => r ? Math.max(r.inc, sum(vs[i])) : 0))), Y = v => Tp + ih - v / ys.top * ih;
+  const cols = ['var(--s1)', 'var(--s2)', 'var(--s3)'];
+  let s = '<rect class="c-hl" x="0" y="' + Tp + '" width="' + f1(sl) + '" height="' + ih + '" rx="6"/>';
+  for (const t of ys.ticks) s += '<line class="c-gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + f1(Y(t)) + '" y2="' + f1(Y(t)) + '"/><text class="c-ax" x="' + (L - 6) + '" y="' + f1(Y(t) + 3.5) + '" text-anchor="end">' + money(t) + '</text>';
+  rs.forEach((r, i) => {
+    const cx = L + i * sl + sl / 2, x = cx - bw / 2;
+    s += '<text class="c-ax" x="' + f1(cx) + '" y="' + (H - 6) + '" text-anchor="middle">' + MON[i] + '</text>';
+    if (!r) return;
+    const segs = vs[i].map((v, j) => [v, cols[j]]).filter(z => z[0] > EPS);
+    let base = Tp + ih;
+    segs.forEach(([v, col], j) => {
+      const gap = j > 0 ? 2 : 0, hh = Math.max(0, v / ys.top * ih - gap), top = base - gap - hh, rr = Math.min(4, hh, bw / 2);
+      s += j === segs.length - 1 && rr > 0.5
+        ? '<path fill="' + col + '" d="M' + f1(x) + ',' + f1(top + hh) + 'V' + f1(top + rr) + 'Q' + f1(x) + ',' + f1(top) + ' ' + f1(x + rr) + ',' + f1(top) + 'H' + f1(x + bw - rr) + 'Q' + f1(x + bw) + ',' + f1(top) + ' ' + f1(x + bw) + ',' + f1(top + rr) + 'V' + f1(top + hh) + 'Z"/>'
+        : '<rect fill="' + col + '" x="' + f1(x) + '" y="' + f1(top) + '" width="' + f1(bw) + '" height="' + f1(hh) + '"/>';
+      base = top;
+    });
+    if (r.inc > EPS) { const yy = f1(Y(r.inc)); s += '<line class="c-thr" x1="' + f1(x - 3) + '" x2="' + f1(x + bw + 3) + '" y1="' + yy + '" y2="' + yy + '"/><line class="c-thm" x1="' + f1(x - 3) + '" x2="' + f1(x + bw + 3) + '" y1="' + yy + '" y2="' + yy + '"/>'; }
+  });
+  const data = rs.map(r => r ? [r.inc, r.bills, r2(r.goals + r.funds), r.flex, r.left] : null);
+  return '<div class="ycw" data-ys="' + esc(JSON.stringify(data)) + '" data-geo="' + [W, L, iw].join(',') + '"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bills, savings and everyday spending for each month, with take-home pay marked">' + s + '</svg><div class="ctip" aria-hidden="true"></div></div>'
+    + '<div class="clgd"><span><i class="sq" style="background:var(--s1)"></i>Bills</span><span><i class="sq" style="background:var(--s2)"></i>Savings</span><span><i class="sq" style="background:var(--s3)"></i>Everyday</span><span><i class="mk"></i>Take-home</span></div>';
+}
+function yearTable(rs) {
+  const got = rs.filter(Boolean), t = k => sum(got.map(r => r[k]));
+  const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td><td>' + money(a[0]) + '</td><td>' + money(a[1]) + '</td><td>' + money(a[2]) + '</td><td>' + money(a[3]) + '</td><td class="' + (a[4] < -0.5 ? 'tb' : '') + '">' + money(a[4]) + '</td></tr>';
+  return '<table class="rtab sm" style="margin-top:14px"><thead><tr><th>Month</th><th>Pay</th><th>Bills</th><th>Saved</th><th>Everyday</th><th>Left</th></tr></thead><tbody>'
+    + rs.map((r, i) => r ? row(MON[i], [r.inc, r.bills, r.goals + r.funds, r.flex, r.left]) : '').join('')
+    + (got.length > 1 ? row('Total', [t('inc'), t('bills'), t('goals') + t('funds'), t('flex'), t('left')], 'tot') : '') + '</tbody></table>';
+}
+// Each goal: what it had going into the year and what was added, toward its target; then each bill savings account.
+function savProgress(y) {
+  const y0 = y + '-01-01', y1 = y + '-12-31', end = y1 < T ? y1 : T, all = allTx(), sv = all.filter(t => t.t === 's');
+  const gs = goals().sort(byO), fs = funds();
+  let h = '';
+  if (gs.length) h += '<section class="card"><div class="gprog">' + gs.map(g => {
+    const before = r2((+g.start || 0) + sum(sv.filter(t => t.gi === g.id && t.d < y0).map(t => t.a))), add = r2(sum(sv.filter(t => t.gi === g.id && t.d >= y0 && t.d <= end).map(t => t.a)));
+    const now = r2(before + add), tg = +g.target || 0, mx = Math.max(tg, now, before, 1), W = v => (Math.max(0, v) / mx * 100).toFixed(2) + '%';
+    const pv = add < -EPS ? now : before, gap = pv > EPS && add > EPS;
+    const tl = g.n + ': ' + money(before) + ' going into ' + y + (add > EPS ? ', +' + moneyC(add) + ' added' : add < -EPS ? ', ' + moneyC(-add) + ' taken out' : '') + ', ' + money(now) + (tg > 0 ? ' of ' + money(tg) : '');
+    return '<div title="' + esc(tl) + '"><div class="cbl"><span>' + esc(g.n) + '</span><small>' + (add > EPS ? '+' + moneyC(add) + ' in ' + y : add < -EPS ? moneyC(add) + ' in ' + y : 'Nothing added in ' + y) + '</small><b>' + money(now) + '</b></div>'
+      + '<div class="cbt" role="img" aria-label="' + esc(tl) + '">' + (tg > 0 ? '<i class="bud" style="width:' + W(tg) + '"></i>' : '') + (pv > EPS ? '<i class="pv' + (gap ? ' sq' : '') + '" style="width:' + W(pv) + '"></i>' : '')
+      + (add > EPS ? '<i class="ad" style="left:' + (gap ? 'calc(' + W(pv) + ' + 2px)' : '0') + ';width:' + (gap ? 'calc(' + W(add) + ' - 2px)' : W(add)) + '"></i>' : '') + '</div>'
+      + '<div class="mrow"><span>' + (tg > 0 ? pct(Math.min(1, now / tg)) + ' of ' + money(tg) : 'No target') + '</span><span>' + (before > EPS ? money(before) + ' going into ' + y : '') + '</span></div></div>';
+  }).join('') + '</div><div class="clgd"><span><i class="sq" style="background:var(--s2);opacity:.45"></i>Before ' + y + '</span><span><i class="sq" style="background:var(--s2)"></i>Added in ' + y + '</span><span><i class="sq" style="background:var(--track)"></i>Target</span></div></section>';
+  if (fs.length) h += '<section class="card nb"><div class="k">Bill savings</div><div class="rows">' + fs.map(f => {
+    const paid = t => t.t === 'x' && f.b.includes(t.c) && t.d > f.s, inn = r2(sum(sv.filter(t => t.gi === f.id && t.d >= y0 && t.d <= end).map(t => t.a)));
+    const out = r2(sum(all.filter(t => paid(t) && t.d >= y0 && t.d <= end).map(t => t.a)));
+    const bal = r2((+f.ob || 0) + sum(sv.filter(t => t.gi === f.id && t.d <= end).map(t => t.a)) - sum(all.filter(t => paid(t) && t.d <= end).map(t => t.a)));
+    return '<div class="row static"><span class="ic sav" aria-hidden="true">' + ico('bill') + '</span><div class="main"><div class="t">' + esc(f.n) + '</div><div class="d">Moved in ' + moneyC(inn) + ' · paid out ' + moneyC(out) + '</div></div><div class="end"><div class="amt">' + moneyC(bal) + '</div><div class="d">' + (end === T ? 'Now' : 'End of ' + y) + '</div></div></div>';
+  }).join('') + '</div></section>';
+  return h || '<section class="card"><p class="empty">No savings goals yet.</p></section>';
+}
+
+// Hover or tap a chart to read its values.
+function chartTip(e) {
+  const w = e.target && e.target.closest ? e.target.closest('.lcw,.ycw') : null;
+  document.querySelectorAll('.lcw.on,.ycw.on').forEach(x => { if (x !== w) x.classList.remove('on'); });
+  if (!w) return;
+  const svg = w.querySelector('svg'), tip = w.querySelector('.ctip'), rc = svg.getBoundingClientRect(), [W, L, iw] = w.dataset.geo.split(',').map(Number), sc = rc.width / W, px = (e.clientX - rc.left) / sc;
+  const put = (lines, x) => {
+    tip.textContent = '';
+    lines.forEach((t, i) => { const el = document.createElement(i ? 'span' : 'b'); el.textContent = t; tip.appendChild(el); });
+    w.classList.add('on');
+    const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(rc.width - tw, x * sc - tw / 2)) + 'px';
+  };
+  if (w.classList.contains('lcw')) {
+    const cum = w.dataset.cum.split(',').map(Number), N = +w.dataset.n, av = +w.dataset.av, last = cum.length - 1;
+    const d = Math.max(1, Math.min(last, Math.round((px - L) / iw * N))); if (!(last >= 1)) return;
+    const x = L + d / N * iw, xh = svg.querySelector('.c-xh'); xh.setAttribute('x1', x); xh.setAttribute('x2', x);
+    put([money(cum[d]) + ' spent', MON[+w.dataset.mi] + ' ' + d + (av > 0 ? ' · pace ' + money(av * d / N) : '')], x);
+  } else {
+    const ys = JSON.parse(w.dataset.ys), sl = iw / 12, i = Math.floor((px - L) / sl), v = ys[i];
+    if (!v) { w.classList.remove('on'); return; }
+    svg.querySelector('.c-hl').setAttribute('x', L + i * sl);
+    put([MONL[i], money(v[0]) + ' take-home', 'Bills ' + money(v[1]) + ' · Saved ' + money(v[2]), 'Everyday ' + money(v[3]) + ' · Left ' + money(v[4])], L + i * sl + sl / 2);
+  }
+}
+
+function printReport() {
+  const t0 = document.title, back = () => { document.title = t0; window.removeEventListener('afterprint', back); };
+  document.title = 'Budget ' + (S.rk === 'y' ? repYear() + ' report' : fmtM(repMonth()) + ' report');
+  window.addEventListener('afterprint', back);
+  try { window.print(); } catch (e) { back(); toast('Saving as PDF isn’t available here.'); }
+}
+
+// On Overview: a nudge when a month is ending or just ended, and links to both reports.
+function repCallout() {
+  const cur = ymOf(T), d = pd(T).getDate(), m = d <= 7 ? addM(cur, -1) : d >= daysIn(cur) - 2 ? cur : null;
+  if (!m || m < earliestMonth()) return '';
+  const yr = m.slice(5) === '12' ? m.slice(0, 4) : null, past = yr && yr < T.slice(0, 4);
+  return '<section class="card callout"><div class="hrow"><span class="k">' + (m === cur ? 'Month’s almost done' : 'New month') + '</span></div><p>Your ' + monName(m) + ' report is ready' + (past ? ', and so is your ' + yr + ' in review' : '') + '.</p><div class="btnrow"><button class="btn sm pri" type="button" data-act="rep" data-k="m" data-m="' + m + '">' + ico('chart') + monName(m) + ' report</button>' + (yr ? '<button class="btn sm" type="button" data-act="rep" data-k="y" data-y="' + yr + '">' + yr + (past ? ' in review' : ' so far') + '</button>' : '') + '</div></section>';
+}
+function repRows(m) {
+  const cur = ymOf(T), y = m.slice(0, 4), isCur = m === cur, yCur = y === cur.slice(0, 4), ahead = m > cur;
+  if (ahead) return '';
+  const row = (k, attr, t, d) => '<div class="row" data-act="rep" data-k="' + k + '" ' + attr + '><span class="ic" aria-hidden="true">' + ico('chart') + '</span><div class="main"><div class="t">' + t + '</div><div class="d">' + d + '</div></div><span class="chev" aria-hidden="true">' + ico('right') + '</span></div>';
+  return sect('Reports') + '<section class="card"><div class="rows">' + row('m', 'data-m="' + m + '"', monName(m) + ' report', isCur ? 'So far this month' : 'Where the money went') + row('y', 'data-y="' + y + '"', y + (yCur ? ' so far' : ' in review'), 'Month by month and savings progress') + '</div></section>';
+}
+
 function pBills() {
   const cur = ymOf(T), m = viewM(), a = agg(m), p = plan(m), bt = billTotals(m), bn = billNeeds(m);
   const bl = cats().filter(c => c.k === 'bill' && (active(c, m) || a.by[c.id]));
@@ -806,9 +1142,11 @@ function syncCard() {
 function pSettings() {
   const st = D.settings, pay = obj(st.pay), th = lsGet(LSK.theme) || 'dark';
   let h = head('Preferences', 'Settings') + '<div class="cols"><div>';
-  h += '<section class="card"><div class="k">Take-home pay</div><p class="note" style="margin:6px 0 14px">After taxes and deductions. It sets the top of your monthly plan.</p><div class="g2f"><label class="field"><span>You’re paid</span><select id="p-f">' + PAYF.map(([v, l]) => '<option value="' + v + '"' + (pay.f === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="field"><span>Each paycheck</span><div class="money-in"><span>$</span><input id="p-a" inputmode="decimal" autocomplete="off" value="' + esc(pay.a != null ? fmtIn(pay.a) : '') + '"></div></label></div><p class="note" id="p-est" style="margin:0 0 12px">' + payEst(pay.f, pay.a) + '</p><button class="btn sm pri" type="button" data-act="pay-save">Save pay</button></section>';
+  h += '<section class="card"><div class="k">Take-home pay</div><p class="note" style="margin:6px 0 14px">After taxes and deductions. It sets the top of your monthly plan.</p><div class="g2f"><label class="field"><span>You’re paid</span><select id="p-f">' + PAYF.map(([v, l]) => '<option value="' + v + '"' + (pay.f === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="field"><span>Each paycheck</span><div class="money-in"><span>$</span><input id="p-a" inputmode="decimal" autocomplete="off" value="' + esc(pay.a != null ? fmtIn(pay.a) : '') + '"></div></label></div><label class="field" id="p-dw"' + (PAYSTEP[pay.f] ? '' : ' hidden') + '><span>Next payday</span><input id="p-d" type="date" value="' + esc(nextPayday()) + '"></label><p class="note" id="p-est" style="margin:0 0 12px">' + payEst(pay.f, pay.a) + '</p>' + (checksNote() ? '<p class="note" style="margin:0 0 12px">' + checksNote() + '</p>' : '') + '<button class="btn sm pri" type="button" data-act="pay-save">Save pay</button></section>';
   const sd = savDay();
   h += '<section class="card"><div class="k">Savings day</div><p class="note" style="margin:6px 0 14px">The day each month you move money into savings. From that day, the Savings tab shows a checklist until it’s done.</p><label class="field" style="margin:0"><span>Move savings on</span><select id="p-sd"><option value="0">No reminder</option>' + Array.from({ length: 28 }, (_, i) => i + 1).map(d => '<option value="' + d + '"' + (sd === d ? ' selected' : '') + '>The ' + ord(d) + '</option>').join('') + '</select></label></section>';
+  const ro = roStart();
+  h += '<section class="card"><div class="k">Rollover</div><p class="note" style="margin:6px 0 14px">Each everyday category’s leftover, or overspending, carries into the next month' + (ro ? ', starting with what’s left of ' + fmtM(ro) : '') + '.</p><div class="seg">' + [['on', 'On'], ['off', 'Off']].map(([v, l]) => '<button type="button" data-act="ro" data-v="' + v + '" class="' + ((v === 'on') === !!ro ? 'on' : '') + '">' + l + '</button>').join('') + '</div></section>';
   h += '<section class="card"><div class="k">Cards</div><p class="note" style="margin:6px 0 4px">Pick one when you log spending, and filter Activity by card. Change a name here to rename it everywhere.</p>'
     + cards().map(k => '<div class="cardr"><input class="cardn" data-id="' + esc(k.id) + '" value="' + esc(k.n) + '" maxlength="40" autocomplete="off" aria-label="Card name"><button class="iconbtn" type="button" data-act="card-del" data-id="' + esc(k.id) + '" aria-label="Remove ' + esc(k.n) + '">' + ico('x') + '</button></div>').join('')
     + '<div class="cardr"><input id="card-new" maxlength="40" autocomplete="off" placeholder="Add a card" aria-label="New card name"><button class="btn sm" type="button" data-act="card-add">Add</button></div></section>';
@@ -936,10 +1274,17 @@ function makeDemo() {
 // ---------- data cleaning and conversion ----------
 function numMap(m) { const o = {}; for (const [k, x] of Object.entries(obj(m))) if (isYM(k) && x !== null && x !== '' && isFinite(+x)) o[k] = +x; return o; }
 // Older copies kept the savings day and bill savings inside pay; they're read from there if needed.
+// pay keeps how and what you're paid, plus (all optional) a payday d, the month paychecks-by-month
+// planning starts (by), and the month rollover starts (ro). They live in pay so the Sheet keeps them.
+function payClean(p) {
+  const o = { f: PAYF.some(x => x[0] === p.f) ? p.f : 'biweekly', a: +p.a > 0 ? +p.a : 0 };
+  if (isDate(p.d)) o.d = p.d; if (isYM(p.by)) o.by = p.by; if (isYM(p.ro)) o.ro = p.ro;
+  return o;
+}
 function cleanSettings(v) {
   const s = obj(v); if (!isDate(s.setup)) return null;
   const pay = obj(s.pay), sd = +(s.sd !== undefined ? s.sd : pay.sd), fd = Object.keys(obj(s.fd)).length ? s.fd : s.fd !== undefined && s.pay && !pay.fd ? {} : pay.fd;
-  return { v: 1, setup: s.setup, pay: { f: PAYF.some(x => x[0] === pay.f) ? pay.f : 'biweekly', a: +pay.a > 0 ? +pay.a : 0 }, inc: numMap(s.inc), sd: Number.isInteger(sd) && sd >= 1 && sd <= 28 ? sd : null, fd: cleanFunds(fd), cards: cleanCards(s.cards) };
+  return { v: 1, setup: s.setup, pay: payClean(pay), inc: numMap(s.inc), sd: Number.isInteger(sd) && sd >= 1 && sd <= 28 ? sd : null, fd: cleanFunds(fd), cards: cleanCards(s.cards) };
 }
 function cleanCards(v) {
   const out = [], seen = {};
@@ -1256,7 +1601,7 @@ function copyCSV() {
 
 // ---------- chrome, routing, render ----------
 const NAV = [['overview', 'Overview', 'home'], ['spending', 'Spending', 'budget'], ['bills', 'Bills', 'bill'], ['savings', 'Savings', 'goal'], ['activity', 'Activity', 'list']];
-const PAGES = { overview: pOverview, spending: pSpending, bills: pBills, savings: pSavings, activity: pActivity, settings: pSettings };
+const PAGES = { overview: pOverview, spending: pSpending, bills: pBills, savings: pSavings, activity: pActivity, settings: pSettings, report: pReport };
 const ALIAS = { home: 'overview', budget: 'spending', goals: 'savings' };
 const pageOf = raw => { const h = ALIAS[raw] || raw; return PAGES[h] ? h : 'overview'; };
 let toastT = 0;
@@ -1314,6 +1659,12 @@ function onClick(e) {
     case 'goal-new': openGoal(null); break;
     case 'goal-add': openTx({ t: 's', gi: id }); break;
     case 'pay': { const c = D.cats[id], m = el.dataset.m; if (c) { const due = dueDate(c, m), d = m < ymOf(T) ? (due || m + '-01') : (due && due < T ? due : T); openTx(Object.assign({ t: 'x', c: c.id, a: budgetOf(c, m) || '', n: c.n, d }, cardById(c.cd) ? { cd: c.cd } : {})); } break; }
+    case 'rep': S.rk = el.dataset.k === 'y' ? 'y' : 'm'; if (el.dataset.m) S.rm = el.dataset.m; if (el.dataset.y) S.ry = +el.dataset.y; go('report'); break;
+    case 'rep-k': S.rk = v === 'y' ? 'y' : 'm'; render(); break;
+    case 'rep-m': S.rm = addM(repMonth(), +el.dataset.d); render(); break;
+    case 'rep-y': S.ry = repYear() + (+el.dataset.d); render(); break;
+    case 'print': printReport(); break;
+    case 'ro': { const on = v === 'on'; if (on === !!roStart()) break; putSettings({ pay: { ro: on ? ymOf(T) : null } }); toast(on ? 'Rollover is on. What’s left this month carries into next month.' : 'Rollover is off.'); break; }
     case 'vm': { const d = +el.dataset.d; S.vm = d === 0 ? null : addM(S.page === 'activity' ? actM() : viewM(), d); if (S.vm === ymOf(T)) S.vm = null; render(); break; }
     case 'af': { S.af = v; $$('[data-act=af]').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }); const box = $('#txl'); if (box) box.innerHTML = txList(actM()); break; }
     case 'demo': enterDemo(); break;
@@ -1337,7 +1688,9 @@ function onClick(e) {
     case 'f-del': { const t = F && F.old; closePanel(); if (t) { dropTx(t); toast('Deleted.', { label: 'Undo', fn: () => putTx(t) }); } break; }
     case 'c-del': deleteCat(); break;
     case 'g-del': deleteGoal(); break;
-    case 'pay-save': { const f = $('#p-f').value, amt = parseAmt($('#p-a').value), m = ymOf(T); if (!(amt > 0)) { toast('Enter the amount of one paycheck.'); break; } putSettings({ pay: { f, a: amt }, inc: { [m]: r2(amt * payMult(f)) } }); toast('Pay updated from ' + monName(m) + ' on.'); break; }
+    case 'pay-save': { const f = $('#p-f').value, amt = parseAmt($('#p-a').value), m = ymOf(T), de = $('#p-d'), dv = de && PAYSTEP[f] ? de.value : ''; if (!(amt > 0)) { toast('Enter the amount of one paycheck.'); break; }
+      const old = payS(), d = isDate(dv) ? dv : null, by = d ? (isYM(old.by) ? old.by : addM(m, 1)) : null;
+      putSettings({ pay: { f, a: amt, d, by }, inc: { [m]: r2(amt * payMult(f)) } }); toast('Pay updated from ' + monName(m) + ' on.'); break; }
     case 'theme': lsSet(LSK.theme, v); applyTheme(v); render(); break;
     case 'card-add': {
       const inp = $('#card-new'), n = inp ? inp.value.trim().slice(0, 40) : '';
@@ -1377,7 +1730,7 @@ function onInput(e) {
   if (el.id === 'q') { S.aq = el.value; const box = $('#txl'); if (box) box.innerHTML = txList(actM()); return; }
   if (el.id === 'c-ev' || el.id === 'c-a') { if (F && F.kind === 'cat') refreshCatForm(); return; }
   if (el.id === 'erase-in') { $('#erase-go').disabled = el.value.trim().toUpperCase() !== 'ERASE'; return; }
-  if (el.id === 'p-a' || el.id === 'p-f') { const est = $('#p-est'); if (est) est.innerHTML = payEst($('#p-f').value, $('#p-a').value); }
+  if (el.id === 'p-a' || el.id === 'p-f') { const est = $('#p-est'); if (est) est.innerHTML = payEst($('#p-f').value, $('#p-a').value); const dw = $('#p-dw'); if (dw) dw.hidden = !PAYSTEP[$('#p-f').value]; }
 }
 function onChange(e) {
   const t = e.target; if (!t) return;
@@ -1415,6 +1768,8 @@ function boot() {
   D = R;
   { const raw = (location.hash || '').slice(1); S.page = pageOf(raw); if (raw && raw !== S.page) { try { history.replaceState(null, '', '#' + S.page); } catch (e) { /* keep the old address */ } } }
   document.addEventListener('click', onClick);
+  document.addEventListener('pointermove', chartTip);
+  document.addEventListener('pointerdown', chartTip);
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
   document.addEventListener('change', e => { const t = e.target; if (!t || t.id !== 'p-sd') return; const v = +t.value; putSettings({ sd: v >= 1 && v <= 28 ? v : null }); toast(v >= 1 ? 'Savings day is now the ' + ord(v) + '.' : 'Savings reminder is off.'); });
