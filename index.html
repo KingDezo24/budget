@@ -162,6 +162,7 @@ input::placeholder{color:var(--muted)}
 .capline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:2px;font-size:14px;color:var(--ink2)}
 .capline b{font:700 24px "Space Grotesk",sans-serif;color:var(--ink)}
 .capline small{display:block;font-size:12.5px;color:var(--muted)}
+.d.bk{color:var(--accent)}
 .capsub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;font-size:13.5px;color:var(--ink2)}
 .capsub b{font:600 15px "Space Grotesk",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -556,8 +557,34 @@ const roStart = () => { const r = payS().ro; return isYM(r) ? r : null; };
 function carryIn(c, m) {
   const r = roStart(); if (!r || m <= r || c.k === 'bill') return 0;
   const key = 'ci' + c.id + '|' + m; if (MEMO[key] != null) return MEMO[key];
+  const pm = addM(m, -1), v = budgetOf(c, pm) + carryIn(c, pm) - (agg(pm).by[c.id] || 0);
+  // a month still under way passes on only what's already overspent; its leftover rolls over once it ends
+  return (MEMO[key] = r2(pm >= ymOf(T) ? Math.min(0, v) : v));
+}
+// For an overspent category: the first month it has money again, if nothing more is spent. Overspending
+// is paid back out of the months in between when rollover carries it; otherwise the next budget starts fresh.
+function backOn(c, m) {
+  const r = roStart(); let left = budgetOf(c, m) + carryIn(c, m) - (agg(m).by[c.id] || 0);
+  if (left > -0.5) return null;
+  for (let i = 1; i <= 36; i++) {
+    const mm = addM(m, i), carries = !!r && addM(mm, -1) >= r;
+    left = (carries ? left : 0) + budgetOf(c, mm);
+    if (left > 0.5) return { m: mm, v: r2(left), i };
+  }
+  return { m: null };
+}
+function backLine(c, m) {
+  const x = backOn(c, m); if (!x) return '';
+  if (!x.m) return 'No budget set after ' + monName(m);
+  const a = addM(m, 1), z = addM(x.m, -1);
+  return 'Budgeted again on ' + fmtD(x.m + '-01') + ': ' + money(x.v) + (x.i > 1 ? ' (' + (z > a ? MON[+a.slice(5) - 1] + '–' + MON[+z.slice(5) - 1] + ' pay' : MONL[+a.slice(5) - 1] + ' pays') + ' back the overspending)' : '');
+}
+// What rolled into month m across everyday categories: leftovers and overspending, kept apart.
+function rollIn(m) {
+  const ci = flexRows(m).map(r => r.ci), plus = r2(sum(ci.filter(v => v > 0))), minus = r2(-sum(ci.filter(v => v < 0)));
+  if (plus < 0.5 && minus < 0.5) return '';
   const pm = addM(m, -1);
-  return (MEMO[key] = r2(budgetOf(c, pm) + carryIn(c, pm) - (agg(pm).by[c.id] || 0)));
+  return 'Rolled over from ' + monName(pm) + (pm >= ymOf(T) ? ' so far' : '') + ': ' + [plus >= 0.5 ? '+' + money(plus) + ' left over' : '', minus >= 0.5 ? '−' + money(minus) + ' overspent' : ''].filter(Boolean).join(', ');
 }
 function flexRows(m) {
   const key = 'fr' + m; if (MEMO[key]) return MEMO[key];
@@ -776,7 +803,7 @@ function billNeeds(m) {
   }
   return out;
 }
-const ovRow = (to, sw, t, d, v) => '<div class="row' + (to ? '' : ' static') + '"' + (to ? ' data-act="nav" data-p="' + to + '"' : '') + '><i class="sw ' + sw + '" aria-hidden="true"></i><div class="main"><div class="t">' + t + '</div><div class="d">' + d + '</div></div><div class="end"><div class="amt">' + v + '</div></div>' + (to ? '<span class="chev" aria-hidden="true">' + ico('right') + '</span>' : '') + '</div>';
+const ovRow = (to, sw, t, d, v) => '<div class="row' + (to ? '' : ' static') + '"' + (to ? ' data-act="nav" data-p="' + to + '"' : '') + '><i class="sw ' + sw + '" aria-hidden="true"></i><div class="main"><div class="t">' + t + '</div>' + (Array.isArray(d) ? d : [d]).filter(Boolean).map(x => '<div class="d">' + x + '</div>').join('') + '</div><div class="end"><div class="amt">' + v + '</div></div>' + (to ? '<span class="chev" aria-hidden="true">' + ico('right') + '</span>' : '') + '</div>';
 
 function pOverview() {
   const cur = ymOf(T), m = viewM(), p = plan(m), a = agg(m), bt = billTotals(m), bn = billNeeds(m), isCur = m === cur, ahead = m > cur;
@@ -789,12 +816,14 @@ function pOverview() {
   const sv = isCur ? savDue(m) : null;
   const svD = sv && sv.date <= T ? '<span class="tw">Savings day: ' + plural(sv.list.length, 'transfer') + ' to make</span>' : sv ? 'Savings day ' + fmtD(sv.date) : p.save > EPS ? (a.save >= p.save - EPS ? 'All moved' : moneyC(a.save) + ' moved so far') : 'Nothing planned this month';
   const fav = flexAvail(m), left = fav - a.flex, dl = daysIn(m) - pd(T).getDate() + 1;
+  const nm = addM(m, 1), roNext = !!roStart() && m >= roStart();
+  const flexL = [rollIn(m), isCur && left < -EPS ? (roNext ? 'Overspending comes out of ' + monName(nm) : 'New budgets on ' + fmtD(nm + '-01')) : ''];
   const flexD = p.flex <= EPS && fav <= EPS ? 'No budgets set' : ahead ? 'Planned' : left < -EPS ? '<span class="tb">' + money(-left) + ' over</span> · ' + money(a.flex) + ' spent' : money(left) + ' left' + (isCur ? ' · ' + money(left / dl) + ' a day' : '');
   const freeD = p.inc <= EPS ? 'Add your take-home pay in Settings' : free < -EPS ? '<span class="tb">' + (hp ? (prevH > EPS ? 'Held paychecks ran out' : 'More than this month’s paychecks') : 'Planned more than you take home') + '</span>'
     : hp && free >= 1 ? (heldAfter(m) > free + 1 ? money(heldAfter(m)) + ' held in all' : 'For months with fewer paychecks') : free >= 1 ? 'Not given a job yet' : 'Every dollar has a job';
   h += '<section class="card"><div class="capline"><span>Take-home pay · ' + monName(m) + (hp ? '<small>' + plural(paydays(m).length, 'paycheck') + '</small>' : '') + '</span><b>' + money(p.inc) + '</b></div>'
     + (draw > EPS ? '<div class="capsub"><span>From held paychecks · ' + money(Math.max(0, prevH - draw)) + ' left</span><b>+' + money(draw) + '</b></div>' : '') + capBar(p, { draw, held: hp })
-    + '<div class="rows ovr">' + ovRow('bills', 's1', 'Bills', billD, money(p.bills)) + ovRow('savings', 's2', 'Savings goals', svD, money(p.save)) + ovRow('spending', 's3', 'Everyday spending', flexD, money(p.flex))
+    + '<div class="rows ovr">' + ovRow('bills', 's1', 'Bills', billD, money(p.bills)) + ovRow('savings', 's2', 'Savings goals', svD, money(p.save)) + ovRow('spending', 's3', 'Everyday spending', [flexD].concat(flexL), money(p.flex))
     + ovRow(free < -EPS ? 'spending' : null, hp && free >= 1 ? 's4' : 's0', free < -EPS ? 'Over plan' : hp && free >= 1 ? 'Held for short months' : 'Unassigned', freeD, money(free)) + '</div></section>';
   return h + repRows(m);
 }
@@ -807,12 +836,12 @@ function pSpending() {
   h += '<section class="card"><div class="hrow"><span class="k">Left to spend</span>' + pill(st) + '</div><div class="big' + (left < -EPS ? ' neg' : '') + '">' + money(left) + '</div>'
     + '<p class="sub2">' + (p.flex > EPS || av > EPS ? money(a.flex) + ' spent of ' + money(av) + (isCur && left > EPS ? ' · <b>' + money(left / dl) + '</b> a day for ' + plural(dl, 'day') : '') : 'Give your categories a budget below.') + '</p>'
     + (p.flex > EPS || av > EPS ? meter(a.flex, av, isCur ? f : null, money(a.flex) + ' spent of ' + money(av)) + (isCur ? '<div class="mrow"><span></span><span>The line marks today</span></div>' : '') : '')
-    + (Math.abs(carry) >= 1 ? '<p class="note">' + (carry > 0 ? 'Includes ' + money(carry) + ' left over from ' + monName(addM(m, -1)) : money(-carry) + ' less, from going over in ' + monName(addM(m, -1))) + '.</p>' : '') + '</section>';
+    + (rollIn(m) ? '<p class="note">' + rollIn(m) + '.</p>' : '') + '</section>';
   const rows = rws.map(r => ({ c: r.c, b: r.av, s: r.s, ci: r.ci }));
   h += sect('Categories', '<span class="k">' + money(a.flex) + ' of ' + money(av) + '</span>');
   h += '<section class="card"><div class="rows cats">' + rows.map(r => {
     const s2 = catStatus(r.s, r.b, m), l2 = r.b - r.s;
-    return '<div class="row" data-act="cat" data-id="' + esc(r.c.id) + '">' + chipI(r.c.n) + '<div class="main"><div class="t">' + esc(r.c.n) + '</div>' + meter(r.s, r.b, isCur ? f : null) + '<div class="d">' + moneyC(r.s) + ' of ' + money(r.b) + (Math.abs(r.ci) >= 0.5 ? ' · ' + (r.ci > 0 ? '+' : '−') + money(Math.abs(r.ci)) + ' from ' + MON[+addM(m, -1).slice(5) - 1] : '') + '</div></div><div class="end"><div class="amt' + (l2 < -EPS ? ' tb' : '') + '">' + (l2 < -EPS ? money(-l2) + ' over' : money(l2) + ' left') + '</div>' + pill(s2) + '</div></div>';
+    return '<div class="row" data-act="cat" data-id="' + esc(r.c.id) + '">' + chipI(r.c.n) + '<div class="main"><div class="t">' + esc(r.c.n) + '</div>' + meter(r.s, r.b, isCur ? f : null) + '<div class="d">' + (r.b < -EPS ? moneyC(r.s) + ' spent · ' + money(r.b - r.ci) + ' budget − ' + money(-r.ci) + ' overspent in ' + MON[+addM(m, -1).slice(5) - 1] : moneyC(r.s) + ' of ' + money(r.b) + (Math.abs(r.ci) >= 0.5 ? ' (' + money(r.b - r.ci) + ' budget ' + (r.ci > 0 ? '+ ' + money(r.ci) + ' rolled over' : '− ' + money(-r.ci) + ' overspent in ' + MON[+addM(m, -1).slice(5) - 1]) + ')' : '')) + '</div>' + (backLine(r.c, m) ? '<div class="d bk">' + backLine(r.c, m) + '</div>' : '') + '</div><div class="end"><div class="amt' + (l2 < -EPS ? ' tb' : '') + '">' + (l2 < -EPS ? money(-l2) + ' over' : money(l2) + ' left') + '</div>' + pill(s2) + '</div></div>';
   }).join('') + (a.by._ ? '<div class="row static">' + chipI('?') + '<div class="main"><div class="t">Uncategorized</div><div class="d">From deleted categories</div></div><div class="end"><div class="amt">' + moneyC(a.by._) + '</div></div></div>' : '') + (rows.length || a.by._ ? '' : '<p class="empty">No everyday categories yet.</p>') + '</div>'
     + '<button class="btn sm add" type="button" data-act="cat-new" data-k="flex">' + ico('plus') + 'Category</button></section>';
   h += '</div><div>';
