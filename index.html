@@ -623,13 +623,21 @@ function fundBal(f) {
   for (const t of allTx()) { if (t.t === 's' && t.gi === f.id) s += t.a; else if (t.t === 'x' && f.b.includes(t.c) && t.d > f.s) s -= t.a; }
   return r2(s);
 }
+// What was set aside for a bill in months before m (from earlier pay, still in checking): its share for each
+// month since its last payment. A bill savings account's first month moves that in too.
+function setAsideBefore(c, m) {
+  const e = everyOf(c); if (e === 1) return 0;
+  const sm = ymOf(setupDate()); let k = 0;
+  for (let i = 1; i < e; i++) { const mm = addM(m, -i); if (mm < sm || isDueMonth(c, mm)) break; if (active(c, mm)) k++; }
+  return budgetOf(c, m) / e * k;
+}
 function fundPlan(f, m) {
   if (m < ymOf(f.s)) return 0;
   let s = 0;
   for (const id of f.b) {
     const c = D.cats[id]; if (!c || c.k !== 'bill' || !active(c, m)) continue;
     if (m === ymOf(f.s) && isDueMonth(c, m)) { const dd = dueDate(c, m); if (dd && dd < f.s) continue; }
-    s += billCharge(c, m);
+    s += billCharge(c, m) + (m === ymOf(f.s) ? setAsideBefore(c, m) : 0);
   }
   return r2(s);
 }
